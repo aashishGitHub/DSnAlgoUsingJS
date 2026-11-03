@@ -133,3 +133,36 @@ func FindRedundantConnection(edges [][]int) []int {
 	}
 	return nil
 }
+
+// ---------------------------------------------------------------------------
+// PARITY BLOCK — mirrored from the JavaScript side
+// (DSA_ProblemSolving_patterns/src/problems/UnionFind/unionFind.ts).
+// ---------------------------------------------------------------------------
+
+// HasCycleUndirected reports whether the undirected graph contains a cycle.
+// O(E·α(n)) time, O(n) space. JS: hasCycleUndirected.
+//
+// THE ONE-LINE TEST: an edge whose two endpoints are ALREADY in the same set
+// must close a cycle, because they were already reachable from one another.
+// Union returns false in exactly that case, so cycle detection is a single
+// negation — no traversal, no visited set, no parent tracking to avoid walking
+// back up the edge you arrived on (which is the fiddly part of the DFS
+// version).
+//
+// ⭐ THIS IS THE REJECT TEST INSIDE KRUSKAL'S MST: sort edges by weight, then
+// accept an edge iff Union succeeds. Recognising that "detect a cycle" and
+// "build a spanning tree" are the same primitive is the reason this belongs
+// with DSU rather than with the graph traversals.
+//
+// Contrast ValidTree above, which is strictly stronger: a tree is acyclic AND
+// connected, so it additionally checks that the edge count is exactly n-1.
+// A forest of two triangles-free components has no cycle but is not a tree.
+func HasCycleUndirected(n int, edges [][]int) bool {
+	uf := NewUnionFind(n)
+	for _, e := range edges {
+		if !uf.Union(e[0], e[1]) { // already connected → this edge closes a cycle
+			return true
+		}
+	}
+	return false
+}

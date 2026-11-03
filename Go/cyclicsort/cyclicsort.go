@@ -133,3 +133,99 @@ func FirstMissingPositive(nums []int) int {
 	}
 	return n + 1 // 1..n all present
 }
+
+// ---------------------------------------------------------------------------
+// PARITY BLOCK — mirrored from the JavaScript side
+// (DSA_ProblemSolving_patterns/src/problems/CyclicSort/cyclicSort.ts).
+// The narrative lives in the JS file; only "GO NOTE" material is added here.
+// ---------------------------------------------------------------------------
+
+// FindFirstKMissingPositive returns the first k missing positive integers.
+// O(n + k) time, O(k) extra space. JS: findFirstKMissingPositive.
+//
+// THE TWO-PHASE SHAPE, which is what makes this harder than LC41:
+//  1. Cyclic-sort every value that CAN sit in the array (1..n) into its slot.
+//  2. Scan for slots holding the wrong value — each one names a missing
+//     number. But a slot may hold a value that is itself > n, and those
+//     "extras" must be remembered, because a number sitting outside its own
+//     range still EXISTS and therefore is not missing. Forgetting that set is
+//     the bug this problem is designed to catch: with nums=[2,1,4] and k=3 the
+//     answer is [3,5,6], not [3,4,5] — 4 is present, just out of place.
+//  3. If k answers are still not found, keep counting from n+1 upward, again
+//     skipping anything in the extras set.
+//
+// GO NOTE — ⚠️ THIS FUNCTION MUTATES ITS INPUT, exactly as the JS version
+// does, because cyclic sort works by swapping in place. A []int parameter is a
+// view onto the caller's array, so the reordering is visible after the call
+// returns. That is stated here because this package's convention (see
+// Go/README.md) is that mutating functions must say so. If you need the input
+// preserved, hand in slices.Clone(nums).
+func FindFirstKMissingPositive(nums []int, k int) []int {
+	n := len(nums)
+
+	// Phase 1: put every value in 1..n at index value-1.
+	for i := 0; i < n; {
+		correct := nums[i] - 1
+		if nums[i] > 0 && nums[i] <= n && nums[i] != nums[correct] {
+			nums[i], nums[correct] = nums[correct], nums[i]
+		} else {
+			i++ // already placed, or out of range — nothing to swap
+		}
+	}
+
+	missing := []int{}
+	extras := map[int]bool{} // values present but outside their own slot range
+
+	// Phase 2: a wrong value at index i means i+1 is missing.
+	for i := 0; i < n && len(missing) < k; i++ {
+		if nums[i] != i+1 {
+			missing = append(missing, i+1)
+			if nums[i] > 0 {
+				extras[nums[i]] = true // it exists, so it is NOT missing
+			}
+		}
+	}
+
+	// Phase 3: keep going past the end of the array if k is not satisfied.
+	for candidate := n + 1; len(missing) < k; candidate++ {
+		if !extras[candidate] {
+			missing = append(missing, candidate)
+		}
+	}
+
+	return missing
+}
+
+// FindMissingInRange returns the values in [start, end] that are absent from
+// nums. O(n) time, O(1) extra space beyond the output.
+// JS: findMissingInRange.
+//
+// Same phase-1 cyclic sort as above, then report only the empty slots whose
+// implied value falls inside the requested window. Note the consequence of
+// that design: only values in 1..len(nums) can ever be reported, because those
+// are the only ones the array has slots for — so a range extending past n
+// yields nothing for the part beyond n. That is the JS behaviour too, and it
+// is worth knowing rather than discovering.
+//
+// GO NOTE — mutates its input, for the same reason as FindFirstKMissingPositive.
+func FindMissingInRange(nums []int, start, end int) []int {
+	n := len(nums)
+
+	for i := 0; i < n; {
+		correct := nums[i] - 1
+		if nums[i] >= 1 && nums[i] <= n && nums[i] != nums[correct] {
+			nums[i], nums[correct] = nums[correct], nums[i]
+		} else {
+			i++
+		}
+	}
+
+	missing := []int{}
+	for i := 0; i < n; i++ {
+		expected := i + 1
+		if expected >= start && expected <= end && nums[i] != expected {
+			missing = append(missing, expected)
+		}
+	}
+	return missing
+}

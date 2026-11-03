@@ -277,3 +277,108 @@ func FindMedianSortedArrays(a, b []int) float64 {
 	}
 	return 0
 }
+
+// ---------------------------------------------------------------------------
+// PARITY BLOCK — mirrored from the JavaScript side
+// (DSA_ProblemSolving_patterns/src/problems/BinarySearch/binarySearchPatterns.ts).
+// The narrative lives in the JS file; only "GO NOTE" material is added here.
+// ---------------------------------------------------------------------------
+
+// BinarySearch is the textbook exact-match search on a sorted slice, returning
+// the index of target or -1 (LC704). O(log n) time, O(1) space.
+// JS: binarySearch.
+//
+// WHY KEEP THIS WHEN Search AND LowerBound ALREADY EXIST: this is the
+// closed-interval template — [lo, hi] with hi = len-1 and `lo <= hi` — while
+// LowerBound above is the half-open template — [lo, hi) with hi = len and
+// `lo < hi`. Mixing the two is the origin of nearly every binary-search bug.
+// Pick ONE and be able to write it without thinking; the other is then a
+// deliberate choice rather than an accident.
+//
+//	closed   [lo, hi]  : hi = len-1, loop lo <= hi, move hi = mid-1
+//	half-open[lo, hi)  : hi = len,   loop lo <  hi, move hi = mid
+//
+// GO NOTE — mid is written lo + (hi-lo)/2 rather than (lo+hi)/2. Go's int is
+// 64-bit so slice indices cannot actually overflow, but the habit is free and
+// interviewers look for it. Note also that integer division already floors, so
+// there is no Math.floor here — one of the small places Go is terser than JS.
+func BinarySearch(nums []int, target int) int {
+	lo, hi := 0, len(nums)-1 // CLOSED interval: hi is a valid index
+	for lo <= hi {
+		mid := lo + (hi-lo)/2
+		switch {
+		case nums[mid] == target:
+			return mid
+		case nums[mid] < target:
+			lo = mid + 1
+		default:
+			hi = mid - 1
+		}
+	}
+	return -1
+}
+
+// MySqrt returns the integer square root, truncated (LC69).
+// O(log x) time, O(1) space. JS: mySqrt.
+//
+// BINARY SEARCH ON THE ANSWER, not on any array: the predicate
+// "mid*mid <= x" is monotone — true, true, …, false, false — so the answer is
+// the LAST true. That reframing is the transferable part; see the package
+// header's note that the question is monotonicity, not sortedness.
+//
+// GO NOTE — deliberately integer-only. math.Sqrt would work for small inputs
+// but float64 has 53 bits of mantissa, so for x near math.MaxInt the
+// conversion rounds and int(math.Sqrt(float64(x))) can come back one too high.
+// Multiplying ints is exact, so the search has no such failure mode. When a
+// problem says "integer", staying in integers is nearly always the right call.
+func MySqrt(x int) int {
+	if x < 2 {
+		return x // 0 and 1 are their own square roots
+	}
+
+	lo, hi := 1, x/2 // for x >= 4 the root is never above x/2
+	for lo <= hi {
+		mid := lo + (hi-lo)/2
+		square := mid * mid
+		switch {
+		case square == x:
+			return mid
+		case square < x:
+			lo = mid + 1
+		default:
+			hi = mid - 1
+		}
+	}
+
+	// The loop exits with hi = the largest value whose square is below x,
+	// which is exactly the truncated root.
+	return hi
+}
+
+// IsPerfectSquare reports whether num is a perfect square (LC367).
+// O(log num) time, O(1) space. JS: isPerfectSquare.
+//
+// Same search as MySqrt, but asking for an EXACT hit rather than the floor —
+// so it can also be written as `r := MySqrt(num); return r*r == num`. Kept
+// separate to make the "exact match vs last-true" contrast explicit, which is
+// the same closed-interval-vs-boundary distinction as BinarySearch above.
+func IsPerfectSquare(num int) bool {
+	if num < 1 {
+		return false // 0 and negatives are not perfect squares here
+	}
+
+	lo, hi := 1, num
+	for lo <= hi {
+		mid := lo + (hi-lo)/2
+		square := mid * mid
+		switch {
+		case square == num:
+			return true
+		case square < num:
+			lo = mid + 1
+		default:
+			hi = mid - 1
+		}
+	}
+	return false
+}

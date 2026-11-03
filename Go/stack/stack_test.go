@@ -125,3 +125,51 @@ func TestLargestRectangleArea(t *testing.T) {
 		}
 	}
 }
+
+func TestNextGreaterElement(t *testing.T) {
+	cases := []struct {
+		nums1, nums2, want []int
+	}{
+		{[]int{4, 1, 2}, []int{1, 3, 4, 2}, []int{-1, 3, -1}},
+		{[]int{2, 4}, []int{1, 2, 3, 4}, []int{3, -1}},
+		{[]int{1}, []int{1}, []int{-1}},
+	}
+	for _, c := range cases {
+		if got := NextGreaterElement(c.nums1, c.nums2); !slices.Equal(got, c.want) {
+			t.Errorf("NextGreaterElement(%v, %v) = %v, want %v", c.nums1, c.nums2, got, c.want)
+		}
+	}
+}
+
+// A value of 0 with no greater element must report -1, not 0. This is the
+// bug a one-value map read would introduce (see the GO NOTE).
+func TestNextGreaterElementZeroIsNotConfusedWithMissing(t *testing.T) {
+	got := NextGreaterElement([]int{5}, []int{5, 0})
+	if want := []int{-1}; !slices.Equal(got, want) {
+		t.Errorf("NextGreaterElement([5], [5,0]) = %v, want %v", got, want)
+	}
+	// And a genuine answer of 0 is impossible here, but a genuine answer for a
+	// negative value must still come through.
+	got = NextGreaterElement([]int{-3}, []int{-3, 0})
+	if want := []int{0}; !slices.Equal(got, want) {
+		t.Errorf("NextGreaterElement([-3], [-3,0]) = %v, want %v", got, want)
+	}
+}
+
+func TestDecodeString(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"3[a]2[bc]", "aaabcbc"},
+		{"3[a2[c]]", "accaccacc"},
+		{"2[abc]3[cd]ef", "abcabccdcdcdef"},
+		{"abc", "abc"},
+		{"", ""},
+		{"10[a]", "aaaaaaaaaa"},      // multi-digit count
+		{"2[3[b]]", "bbbbbb"},        // nesting with no literal between
+		{"a2[b3[c]]d", "abcccbcccd"}, // literals outside and between
+	}
+	for _, c := range cases {
+		if got := DecodeString(c.in); got != c.want {
+			t.Errorf("DecodeString(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}

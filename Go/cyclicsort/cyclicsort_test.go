@@ -105,3 +105,65 @@ func TestFirstMissingPositive(t *testing.T) {
 		}
 	}
 }
+
+func TestFindFirstKMissingPositive(t *testing.T) {
+	cases := []struct {
+		nums []int
+		k    int
+		want []int
+	}{
+		{[]int{3, -1, 4, 5, 5}, 3, []int{1, 2, 6}},
+		{[]int{2, 3, 4}, 3, []int{1, 5, 6}},
+		{[]int{-2, -3, 4}, 2, []int{1, 2}},
+		{[]int{1, 2, 3}, 2, []int{4, 5}},
+		{nil, 3, []int{1, 2, 3}},
+	}
+	for _, c := range cases {
+		in := slices.Clone(c.nums)
+		if got := FindFirstKMissingPositive(in, c.k); !slices.Equal(got, c.want) {
+			t.Errorf("FindFirstKMissingPositive(%v, %d) = %v, want %v", c.nums, c.k, got, c.want)
+		}
+	}
+}
+
+// A value present but OUT of its slot range must not be reported as missing.
+// nums=[2,1,4], k=3: 4 exists, so the answer skips it.
+func TestFindFirstKMissingPositiveSkipsExtras(t *testing.T) {
+	got := FindFirstKMissingPositive([]int{2, 1, 4}, 3)
+	want := []int{3, 5, 6}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v — 4 is present and must not be called missing", got, want)
+	}
+}
+
+func TestFindMissingInRange(t *testing.T) {
+	cases := []struct {
+		nums       []int
+		start, end int
+		want       []int
+	}{
+		{[]int{2, 4, 1, 5}, 1, 4, []int{3}},
+		{[]int{1, 2, 3, 4}, 1, 4, []int{}},
+		{[]int{4, 4, 4, 4}, 1, 4, []int{1, 2, 3}},
+		{[]int{2, 4, 1, 5}, 3, 3, []int{3}},
+	}
+	for _, c := range cases {
+		in := slices.Clone(c.nums)
+		got := FindMissingInRange(in, c.start, c.end)
+		if !slices.Equal(got, c.want) {
+			t.Errorf("FindMissingInRange(%v, %d, %d) = %v, want %v",
+				c.nums, c.start, c.end, got, c.want)
+		}
+	}
+}
+
+// Both functions cyclic-sort in place, so the doc comment's mutation warning
+// must be true — this pins the documented behaviour rather than assuming it.
+func TestCyclicSortParityFunctionsMutateInput(t *testing.T) {
+	nums := []int{3, 1, 2}
+	FindMissingInRange(nums, 1, 3)
+	if !slices.Equal(nums, []int{1, 2, 3}) {
+		t.Errorf("expected in-place cyclic sort to leave %v sorted, got %v",
+			[]int{3, 1, 2}, nums)
+	}
+}

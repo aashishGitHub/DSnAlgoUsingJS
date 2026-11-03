@@ -240,3 +240,323 @@ func MaxSubarray(nums []int) int {
 	}
 	return best
 }
+
+// ---------------------------------------------------------------------------
+// PARITY BLOCK — mirrored from the JavaScript side
+// (DSA_ProblemSolving_patterns/src/problems/SlidingWindow/).
+// The narrative lives in the JS files; only "GO NOTE" material is added here.
+// ---------------------------------------------------------------------------
+
+// AverageOfAllSubarrays returns the average of every window of size k.
+// O(n) time, O(n) output. JS: averageOfAllSubarrays.
+//
+// The "hello world" of fixed windows, and worth keeping precisely because the
+// naive version is so tempting: recomputing each window's sum is O(n·k). Add
+// the entering element, subtract the leaving one — the window's sum is carried,
+// never rebuilt. Every other fixed-window problem is this with a different
+// aggregate.
+//
+// GO NOTE — the division must be float64(windowSum)/float64(k). Dividing two
+// ints truncates, so an average of 2.5 would silently come back as 2. JS has
+// the opposite hazard: / is always float, so an "integer" average may arrive
+// as 2.9999999999999996 and needs rounding if exactness matters.
+func AverageOfAllSubarrays(arr []int, k int) []float64 {
+	if k <= 0 || k > len(arr) {
+		return []float64{}
+	}
+
+	out := make([]float64, 0, len(arr)-k+1)
+	windowSum := 0
+	start := 0
+
+	for end := 0; end < len(arr); end++ {
+		windowSum += arr[end]
+		if end-start+1 == k {
+			out = append(out, float64(windowSum)/float64(k)) // see GO NOTE
+			windowSum -= arr[start]
+			start++
+		}
+	}
+	return out
+}
+
+// FirstNegativeInWindow returns, for each window of size k, its first negative
+// number, or 0 when the window has none. O(n) time. JS: firstNegativeInWindow.
+//
+// A MONOTONIC QUEUE, in its simplest form: hold the indices of negatives in
+// arrival order. The front is always the earliest negative still inside the
+// window, so the answer is O(1) — no rescanning the window. Discard indices
+// that have fallen behind the window's left edge before reading the front.
+//
+// GO NOTE — JS reaches for negativeIndices.shift(), which is O(n) per call
+// because it re-indexes the whole array (so the JS version is technically
+// O(n·k) in the worst case). Go's `queue = queue[1:]` merely advances the
+// slice header — O(1), no copying. The cost is that the skipped elements stay
+// alive in the backing array until the whole slice is garbage; for a bounded
+// window that is irrelevant, but for a long-lived queue you would re-slice
+// into a fresh allocation periodically.
+func FirstNegativeInWindow(arr []int, k int) []int {
+	if k <= 0 || k > len(arr) {
+		return []int{}
+	}
+
+	out := make([]int, 0, len(arr)-k+1)
+	negatives := []int{} // indices of negative values, in arrival order
+	start := 0
+
+	for end := 0; end < len(arr); end++ {
+		if arr[end] < 0 {
+			negatives = append(negatives, end)
+		}
+
+		if end-start+1 == k {
+			// Drop negatives that have slid out of the window's left edge.
+			for len(negatives) > 0 && negatives[0] < start {
+				negatives = negatives[1:] // O(1) — see GO NOTE
+			}
+
+			firstNegative := 0 // the documented "none found" value
+			if len(negatives) > 0 {
+				firstNegative = arr[negatives[0]]
+			}
+			out = append(out, firstNegative)
+			start++
+		}
+	}
+	return out
+}
+
+// FindAnagrams returns every start index in s where an anagram of p begins
+// (LC438). O(n) time, O(1) space (a 26-slot tally).
+// JS: findAnagrams.
+//
+// A FIXED window of len(p) with a frequency tally. The window is an anagram
+// exactly when its tally matches p's — and the point of the fixed size is that
+// "matches" can be checked in O(1) amortised rather than by comparing maps.
+//
+// GO NOTE — this uses a [26]int ARRAY, not a map, and that buys two things
+// JS cannot express as cleanly:
+//   - Arrays are comparable with ==, so `window == target` compares all 26
+//     counts in one expression. Go maps are NOT comparable (== on two maps is
+//     a compile error, except against nil), which is why the JS twin needs a
+//     hand-written isAnagram helper to walk the entries.
+//   - A [26]int is a VALUE: assigning or passing it copies. A map would be a
+//     reference, so the tally could be mutated from elsewhere by accident.
+//
+// This assumes lowercase ASCII, as LC438 guarantees. For arbitrary Unicode,
+// switch to map[rune]int and compare with maps.Equal.
+func FindAnagrams(s, p string) []int {
+	out := []int{}
+	if len(p) > len(s) || len(p) == 0 {
+		return out
+	}
+
+	var target, window [26]int
+	for i := 0; i < len(p); i++ {
+		target[p[i]-'a']++
+	}
+
+	for end := 0; end < len(s); end++ {
+		window[s[end]-'a']++
+
+		if end >= len(p) { // window grew past size — evict the left element
+			window[s[end-len(p)]-'a']--
+		}
+		if end >= len(p)-1 && window == target { // == on arrays: see GO NOTE
+			out = append(out, end-len(p)+1)
+		}
+	}
+	return out
+}
+
+// CountAnagrams counts (rather than locates) the anagram windows.
+// O(n) time. JS: countAnagrams.
+//
+// Deliberately just len(FindAnagrams(...)): the JS tree keeps the two as
+// separate implementations, but duplicating the sliding logic to return an int
+// instead of a slice is exactly the kind of copy that rots. If you are asked
+// this in an interview, say that out loud — "it is the same scan, I will
+// return the count" — rather than writing it twice.
+func CountAnagrams(text, pattern string) int {
+	return len(FindAnagrams(text, pattern))
+}
+
+// LongestSubstringTwoDistinct is the k=2 case of LongestSubstringKDistinct
+// (LC159). JS: longestSubstringWithTwoDistinct.
+//
+// Kept as a named function because it is asked for by name, and because it is
+// the same problem as TotalFruit below with a different story wrapped round it.
+func LongestSubstringTwoDistinct(s string) int {
+	return LongestSubstringKDistinct(s, 2)
+}
+
+// TotalFruit is LC904: the longest run containing at most 2 distinct values.
+// O(n) time, O(1) space. JS: totalFruit.
+//
+// ⭐ THE POINT OF THIS PROBLEM IS RECOGNITION, not technique: "two baskets,
+// each holding one fruit type" is LongestSubstringTwoDistinct wearing a
+// costume. Being able to say "this is at-most-k-distinct with k=2" is the
+// whole answer; the sliding window is then routine.
+//
+// Implemented directly on ints (rather than delegating to the string version)
+// because the input is a []int of fruit types, not text.
+func TotalFruit(fruits []int) int {
+	counts := map[int]int{}
+	best, start := 0, 0
+
+	for end := 0; end < len(fruits); end++ {
+		counts[fruits[end]]++
+
+		// Too many baskets — shrink from the left until only 2 types remain.
+		for len(counts) > 2 {
+			left := fruits[start]
+			counts[left]--
+			if counts[left] == 0 {
+				delete(counts, left) // MUST delete: a 0 entry still counts in len()
+			}
+			start++
+		}
+
+		best = max(best, end-start+1)
+	}
+	return best
+}
+
+// LongestSubarrayWithSumK returns the length of the longest subarray summing
+// to exactly k. O(n) time, O(n) space. JS: longestSubarrayWithSumK.
+//
+// ⚠️ NOT A SLIDING WINDOW, and knowing why is the lesson. A window can only
+// slide when growing it moves the aggregate one way and shrinking moves it the
+// other — which fails the moment NEGATIVE numbers are allowed, because adding
+// an element can DECREASE the sum. So this uses PREFIX SUMS + a hash map:
+// store the earliest index at which each prefix sum was seen, and when
+// (sum - k) has been seen before, the stretch between them sums to k.
+//
+// Keep only the EARLIEST index for each prefix sum — that is what makes the
+// answer the LONGEST such stretch rather than just any.
+//
+// (For strictly positive input, a genuine sliding window works and is O(1)
+// space — see LongestSubarrayWithSumAtMostK below.)
+func LongestSubarrayWithSumK(arr []int, k int) int {
+	firstIndexOf := map[int]int{} // prefix sum -> earliest index producing it
+	best, sum := 0, 0
+
+	for i, v := range arr {
+		sum += v
+
+		if sum == k {
+			best = i + 1 // the whole prefix works, and it is the longest so far
+		}
+		if start, ok := firstIndexOf[sum-k]; ok {
+			best = max(best, i-start)
+		}
+		if _, seen := firstIndexOf[sum]; !seen {
+			firstIndexOf[sum] = i // EARLIEST only — never overwrite
+		}
+	}
+	return best
+}
+
+// LongestSubarrayWithSumAtMostK returns the longest subarray whose sum is <= k.
+// O(n) time, O(1) space. JS: longestSubarrayWithSumLessThanK.
+//
+// ⚠️ CORRECT ONLY FOR NON-NEGATIVE INPUT. This is a genuine sliding window,
+// which requires the aggregate to be monotone in the window's size: growing
+// must never decrease the sum. With a negative element present, shrinking from
+// the left could RAISE the sum and the loop's invariant breaks — that is the
+// same boundary LongestSubarrayWithSumK above steps around with prefix sums.
+// Stating that precondition is the difference between knowing the technique
+// and knowing when it applies.
+func LongestSubarrayWithSumAtMostK(arr []int, k int) int {
+	best, windowSum, start := 0, 0, 0
+
+	for end := 0; end < len(arr); end++ {
+		windowSum += arr[end]
+
+		for windowSum > k && start <= end {
+			windowSum -= arr[start]
+			start++
+		}
+
+		best = max(best, end-start+1)
+	}
+	return best
+}
+
+// NumSubarrayProductLessThanK counts subarrays whose product is strictly below
+// k (LC713). O(n) time, O(1) space. JS: numSubarrayProductLessThanK.
+//
+// ⭐ THE COUNTING INSIGHT, which is the only hard part: when the window
+// [start, end] is valid, it contributes (end - start + 1) NEW subarrays — every
+// subarray that ENDS at `end` and starts anywhere inside the window. Summing
+// that per position counts each subarray exactly once, with no double counting
+// and no nested loop. "Count subarrays ending here" is the transferable move.
+//
+// k <= 1 returns 0 immediately: products of positive integers are at least 1,
+// so nothing can be strictly less than 1.
+//
+// GO NOTE — the shrink step divides, and INTEGER division truncates. With
+// positive integers the window arithmetic stays exact because we only ever
+// divide by a factor we previously multiplied in, so the division is exact by
+// construction. It is worth knowing that this is a guarantee about the
+// algorithm, not about Go's `/` — if the input could contain a zero, the
+// multiply-then-divide bookkeeping breaks entirely (LC713 forbids it).
+func NumSubarrayProductLessThanK(nums []int, k int) int {
+	if k <= 1 {
+		return 0
+	}
+
+	count, product, start := 0, 1, 0
+
+	for end := 0; end < len(nums); end++ {
+		product *= nums[end]
+
+		for product >= k && start <= end {
+			product /= nums[start] // exact: we multiplied this in earlier
+			start++
+		}
+
+		count += end - start + 1 // every subarray ending at `end`
+	}
+	return count
+}
+
+// MaxScore is LC1423: take exactly k cards from either END of the row, and
+// maximise their total. O(k) time, O(1) space. JS: maxScore.
+//
+// ⭐ THE REFRAME THAT MAKES IT EASY: taking k cards from the two ends is the
+// same as LEAVING a contiguous block of n-k cards in the middle. So either
+//   - maximise the two ends directly, or
+//   - minimise a fixed window of size n-k and subtract from the total.
+//
+// The version below is the first, done as a sliding boundary: start with the
+// leftmost k cards, then repeatedly hand one back from the left and take one
+// from the right. Both readings are O(k); mentioning the "minimise the middle"
+// dual is what shows you saw the structure rather than pattern-matched.
+func MaxScore(cardPoints []int, k int) int {
+	n := len(cardPoints)
+	if k <= 0 || n == 0 {
+		return 0
+	}
+	if k >= n {
+		total := 0
+		for _, p := range cardPoints {
+			total += p
+		}
+		return total // taking everything
+	}
+
+	// Start by taking the leftmost k cards.
+	total := 0
+	for i := 0; i < k; i++ {
+		total += cardPoints[i]
+	}
+
+	best := total
+	// Swap the i-th-from-the-left card for the i-th-from-the-right one.
+	for i := 0; i < k; i++ {
+		total = total - cardPoints[k-1-i] + cardPoints[n-1-i]
+		best = max(best, total)
+	}
+	return best
+}

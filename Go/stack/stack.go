@@ -17,7 +17,10 @@
 //	pop:  s = s[:len(s)-1]      // always check len(s) > 0 first
 package stack
 
-import "strconv"
+import (
+	"strconv"
+	"strings"
+)
 
 // ---------------------------------------------------------------------------
 // Plain stacks
@@ -213,4 +216,109 @@ func LargestRectangleArea(heights []int) int {
 		stack = append(stack, i)
 	}
 	return best
+}
+
+// ---------------------------------------------------------------------------
+// PARITY BLOCK — mirrored from the JavaScript side
+// (DSA_ProblemSolving_patterns/src/problems/Stack/stackPatterns.ts).
+// The narrative lives in the JS file; only "GO NOTE" material is added here.
+// ---------------------------------------------------------------------------
+
+// NextGreaterElement is LC496: for each value in nums1 (a subset of nums2),
+// find its next greater element to the right WITHIN nums2, or -1.
+// O(n+m) time, O(n) space. JS: nextGreaterElement.
+//
+// THE DIFFERENCE FROM NextGreaterElements ABOVE (LC503): that one works on
+// indices of a single circular array; this one answers queries for a SUBSET,
+// so the monotonic stack holds VALUES and the answers go into a map keyed by
+// value. That is only sound because LC496 guarantees the values are DISTINCT —
+// with duplicates, a value would not identify a position and you would have to
+// go back to stacking indices. Saying that out loud is the point of the
+// problem.
+//
+// GO NOTE — the lookup is `v, ok := nextGreater[n]`, the two-value map read.
+// A one-value read of a missing key returns the ZERO VALUE (0 here), which is
+// indistinguishable from a genuine answer of 0 — so it would silently report 0
+// instead of -1. JS's `map.get(x) ?? -1` works because a missing key gives
+// `undefined`, a value no real answer can take. Go has no such sentinel, which
+// makes `, ok` mandatory rather than stylistic.
+func NextGreaterElement(nums1, nums2 []int) []int {
+	nextGreater := make(map[int]int, len(nums2))
+	stack := []int{} // VALUES, decreasing from the bottom up
+
+	for _, n := range nums2 {
+		// Everything smaller than n has just found its answer.
+		for len(stack) > 0 && n > stack[len(stack)-1] {
+			nextGreater[stack[len(stack)-1]] = n
+			stack = stack[:len(stack)-1]
+		}
+		stack = append(stack, n)
+	}
+	// Whatever is left on the stack has nothing greater to its right.
+
+	out := make([]int, len(nums1))
+	for i, n := range nums1 {
+		if v, ok := nextGreater[n]; ok { // ", ok" is required — see GO NOTE
+			out[i] = v
+		} else {
+			out[i] = -1
+		}
+	}
+	return out
+}
+
+// DecodeString expands a run-length encoding like "3[a2[c]]" -> "accaccacc"
+// (LC394). O(total output length) time and space. JS: decodeString.
+//
+// WHY A STACK IS THE RIGHT SHAPE: the brackets NEST, so when you meet '[' the
+// work in progress is not finished — it is SUSPENDED. Two stacks hold the
+// suspended state (the prefix built so far, and the repeat count that will
+// apply to what comes next); ']' resumes the outer context and splices the
+// repeated inner result into it. Any time a problem has nesting, ask what has
+// to be suspended and what resumes it — that question is the algorithm.
+//
+// The digit branch accumulates count*10+d so multi-digit repeats ("12[ab]")
+// work; forgetting that is the usual bug.
+//
+// GO NOTE — two Go specifics, both about strings:
+//   - Go has no s.repeat(n); use strings.Repeat(s, n).
+//   - Ranging over a string yields RUNES with byte offsets, not bytes. Here
+//     the input is ASCII so it makes no difference, but for the digit test we
+//     compare against rune literals ('0', '9') accordingly. If you needed byte
+//     indexing you would range over []byte(s) instead.
+//
+// Building the result by += on a string is O(n²) in principle because strings
+// are immutable; for LeetCode sizes it is fine, and strings.Builder is the fix
+// if the output is large.
+func DecodeString(s string) string {
+	stringStack := []string{} // suspended prefixes
+	countStack := []int{}     // the repeat count each one is waiting on
+	current := ""
+	count := 0
+
+	for _, ch := range s {
+		switch {
+		case ch >= '0' && ch <= '9':
+			count = count*10 + int(ch-'0') // multi-digit counts
+
+		case ch == '[':
+			// Suspend the outer context; start a fresh inner one.
+			stringStack = append(stringStack, current)
+			countStack = append(countStack, count)
+			current, count = "", 0
+
+		case ch == ']':
+			// Resume the outer context, splicing in the repeated inner result.
+			repeat := countStack[len(countStack)-1]
+			countStack = countStack[:len(countStack)-1]
+			previous := stringStack[len(stringStack)-1]
+			stringStack = stringStack[:len(stringStack)-1]
+			current = previous + strings.Repeat(current, repeat)
+
+		default:
+			current += string(ch)
+		}
+	}
+
+	return current
 }

@@ -147,3 +147,172 @@ func TestFrequency(t *testing.T) {
 		t.Errorf("Frequency = %v", got)
 	}
 }
+
+// ---------------------------------------------------------------------------
+// PARITY BLOCK tests — mirrored from the JavaScript side.
+// ---------------------------------------------------------------------------
+
+func TestIntersection(t *testing.T) {
+	cases := []struct {
+		a, b, want []int
+	}{
+		{[]int{1, 2, 2, 1}, []int{2, 2}, []int{2}},
+		{[]int{4, 9, 5}, []int{9, 4, 9, 8, 4}, []int{4, 9}},
+		{[]int{1, 2}, []int{3, 4}, []int{}},
+		{nil, []int{1}, []int{}},
+	}
+	for _, c := range cases {
+		if got := Intersection(c.a, c.b); !slices.Equal(got, c.want) {
+			t.Errorf("Intersection(%v, %v) = %v, want %v", c.a, c.b, got, c.want)
+		}
+	}
+}
+
+// The result must be distinct even when both inputs repeat a value.
+func TestIntersectionIsDistinct(t *testing.T) {
+	got := Intersection([]int{1, 1, 1, 2, 2}, []int{1, 1, 2, 2, 2})
+	if want := []int{1, 2}; !slices.Equal(got, want) {
+		t.Errorf("Intersection = %v, want %v (distinct values only)", got, want)
+	}
+}
+
+func TestIsIsomorphic(t *testing.T) {
+	cases := []struct {
+		s, t string
+		want bool
+	}{
+		{"egg", "add", true},
+		{"foo", "bar", false},
+		{"paper", "title", true},
+		{"ab", "aa", false}, // two s chars would map to one t char
+		// "badc" -> "baba" needs b->b AND d->b, so 'b' would have two
+		// pre-images. This is the exact case a single-map version gets wrong.
+		{"badc", "baba", false},
+		{"", "", true},
+		{"ab", "abc", false}, // length mismatch
+	}
+	for _, c := range cases {
+		if got := IsIsomorphic(c.s, c.t); got != c.want {
+			t.Errorf("IsIsomorphic(%q, %q) = %v, want %v", c.s, c.t, got, c.want)
+		}
+	}
+}
+
+// The reverse map is what rejects two characters collapsing onto one. A
+// single-map implementation would wrongly accept "ab" -> "aa".
+func TestIsIsomorphicNeedsBothDirections(t *testing.T) {
+	if IsIsomorphic("ab", "aa") {
+		t.Error("'a' and 'b' both mapping to 'a' is not a bijection")
+	}
+	if IsIsomorphic("aa", "ab") {
+		t.Error("'a' cannot map to both 'a' and 'b'")
+	}
+}
+
+func TestWordPattern(t *testing.T) {
+	cases := []struct {
+		pattern, s string
+		want       bool
+	}{
+		{"abba", "dog cat cat dog", true},
+		{"abba", "dog cat cat fish", false},
+		{"aaaa", "dog cat cat dog", false},
+		{"abba", "dog dog dog dog", false},
+		{"a", "dog", true},
+		{"ab", "dog", false}, // count mismatch
+	}
+	for _, c := range cases {
+		if got := WordPattern(c.pattern, c.s); got != c.want {
+			t.Errorf("WordPattern(%q, %q) = %v, want %v", c.pattern, c.s, got, c.want)
+		}
+	}
+}
+
+// strings.Fields makes doubled spaces harmless, where a plain Split would
+// produce phantom empty words.
+func TestWordPatternHandlesExtraSpaces(t *testing.T) {
+	if !WordPattern("abba", "dog  cat cat  dog") {
+		t.Error("runs of spaces must not create phantom words")
+	}
+	if !WordPattern("ab", " dog cat ") {
+		t.Error("leading and trailing spaces must be ignored")
+	}
+}
+
+func TestNumJewelsInStones(t *testing.T) {
+	cases := []struct {
+		jewels, stones string
+		want           int
+	}{
+		{"aA", "aAAbbbb", 3},
+		{"z", "ZZ", 0},
+		{"", "abc", 0},
+		{"abc", "", 0},
+	}
+	for _, c := range cases {
+		if got := NumJewelsInStones(c.jewels, c.stones); got != c.want {
+			t.Errorf("NumJewelsInStones(%q, %q) = %d, want %d",
+				c.jewels, c.stones, got, c.want)
+		}
+	}
+}
+
+func TestNumUniqueEmails(t *testing.T) {
+	cases := []struct {
+		emails []string
+		want   int
+	}{
+		{[]string{
+			"test.email+alex@leetcode.com",
+			"test.e.mail+bob.cathy@leetcode.com",
+			"testemail+david@lee.tcode.com",
+		}, 2},
+		{[]string{"a@leetcode.com", "b@leetcode.com", "c@leetcode.com"}, 3},
+		{[]string{"a.b+c@x.com", "ab@x.com"}, 1},
+		{nil, 0},
+	}
+	for _, c := range cases {
+		if got := NumUniqueEmails(c.emails); got != c.want {
+			t.Errorf("NumUniqueEmails(%v) = %d, want %d", c.emails, got, c.want)
+		}
+	}
+}
+
+// Dots and pluses are significant in the DOMAIN — only the local part is
+// canonicalised.
+func TestNumUniqueEmailsDomainIsUntouched(t *testing.T) {
+	got := NumUniqueEmails([]string{"a@x.y.com", "a@xy.com"})
+	if got != 2 {
+		t.Errorf("got %d, want 2 — dots in the domain are significant", got)
+	}
+}
+
+func TestFindMaxLength(t *testing.T) {
+	cases := []struct {
+		nums []int
+		want int
+	}{
+		{[]int{0, 1}, 2},
+		{[]int{0, 1, 0}, 2},
+		{[]int{0, 1, 0, 1}, 4},
+		{[]int{0, 0, 1, 0, 0, 0, 1, 1}, 6},
+		{[]int{0, 0, 0}, 0}, // never balances
+		{[]int{1, 1, 1}, 0},
+		{nil, 0},
+	}
+	for _, c := range cases {
+		if got := FindMaxLength(c.nums); got != c.want {
+			t.Errorf("FindMaxLength(%v) = %d, want %d", c.nums, got, c.want)
+		}
+	}
+}
+
+// The {0: -1} seed is what lets a subarray balanced from index 0 be found.
+func TestFindMaxLengthSeedsTheEmptyPrefix(t *testing.T) {
+	if got := FindMaxLength([]int{0, 1}); got != 2 {
+		t.Errorf("got %d, want 2 — the whole array balances from index 0", got)
+	}
+	if got := FindMaxLength([]int{1, 0, 1, 0}); got != 4 {
+		t.Errorf("got %d, want 4", got)
+	}
+}

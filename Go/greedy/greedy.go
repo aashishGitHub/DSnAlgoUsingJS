@@ -101,3 +101,48 @@ func PartitionLabels(s string) []int {
 	}
 	return out
 }
+
+// CanPlaceFlowers reports whether n more flowers can be planted without any
+// two being adjacent (LC605). O(len(flowerbed)) time, O(1) space.
+// JS: canPlaceFlowers (in the easy folder).
+//
+// ⭐ WHY PLANTING AS EARLY AS POSSIBLE IS OPTIMAL — the exchange argument.
+// Suppose an optimal plan plants at position j while a valid earlier slot i
+// exists. Moving that flower from j to i cannot break anything: i was already
+// verified to have empty neighbours, and vacating j only frees space to its
+// right. So the earliest-first plan is at least as good as any other, which
+// licenses the greedy sweep.
+//
+// A SLOT IS VALID when the cell is empty AND both neighbours are empty, where
+// a missing neighbour (at either end of the bed) counts as empty. Those two
+// boundary cases are where this problem's bugs live.
+//
+// ⚠️ MUTATES flowerbed — planting is recorded in place, which is what stops
+// the sweep from planting two adjacent flowers in one pass. Pass
+// slices.Clone(bed) if the caller needs the original. (The JS twin mutates too.)
+func CanPlaceFlowers(flowerbed []int, n int) bool {
+	if n <= 0 {
+		return true // nothing to plant
+	}
+
+	remaining := n
+	for i := range flowerbed {
+		if flowerbed[i] == 1 {
+			continue // occupied
+		}
+
+		// A missing neighbour counts as empty.
+		leftEmpty := i == 0 || flowerbed[i-1] == 0
+		rightEmpty := i == len(flowerbed)-1 || flowerbed[i+1] == 0
+
+		if leftEmpty && rightEmpty {
+			flowerbed[i] = 1 // plant here, greedily and as early as possible
+			remaining--
+			if remaining == 0 {
+				return true
+			}
+		}
+	}
+
+	return remaining <= 0
+}

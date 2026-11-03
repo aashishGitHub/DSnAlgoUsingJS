@@ -90,3 +90,69 @@ func TestPartitionLabelsSumsToLength(t *testing.T) {
 		}
 	}
 }
+
+func TestCanPlaceFlowers(t *testing.T) {
+	cases := []struct {
+		bed  []int
+		n    int
+		want bool
+	}{
+		{[]int{1, 0, 0, 0, 1}, 1, true},
+		{[]int{1, 0, 0, 0, 1}, 2, false},
+		{[]int{0, 0, 1, 0, 1}, 1, true},
+		{[]int{0, 0, 0, 0, 0}, 3, true}, // plant at 0, 2, 4
+		{[]int{0, 0, 0, 0, 0}, 4, false},
+		{[]int{1}, 0, true}, // nothing to plant
+		{[]int{0}, 1, true}, // single empty plot
+		{[]int{1}, 1, false},
+		{nil, 1, false},
+		{nil, 0, true},
+	}
+	for _, c := range cases {
+		in := slices.Clone(c.bed)
+		if got := CanPlaceFlowers(in, c.n); got != c.want {
+			t.Errorf("CanPlaceFlowers(%v, %d) = %v, want %v", c.bed, c.n, got, c.want)
+		}
+	}
+}
+
+// The boundary plots have only ONE neighbour, so they are plantable where an
+// interior plot would not be.
+func TestCanPlaceFlowersBoundaries(t *testing.T) {
+	if !CanPlaceFlowers([]int{0, 0, 1}, 1) {
+		t.Error("index 0 has no left neighbour and must be plantable")
+	}
+	if !CanPlaceFlowers([]int{1, 0, 0}, 1) {
+		t.Error("the last index has no right neighbour and must be plantable")
+	}
+	if CanPlaceFlowers([]int{1, 0, 1}, 1) {
+		t.Error("an interior plot between two flowers is not plantable")
+	}
+}
+
+// Greedy earliest-first must find the true maximum, cross-checked by counting
+// how many can be planted in total.
+func TestCanPlaceFlowersFindsTheMaximum(t *testing.T) {
+	maxPlantable := func(bed []int) int {
+		for n := len(bed) + 1; n >= 1; n-- {
+			if CanPlaceFlowers(slices.Clone(bed), n) {
+				return n
+			}
+		}
+		return 0
+	}
+	cases := []struct {
+		bed  []int
+		want int
+	}{
+		{[]int{0, 0, 0, 0, 0}, 3},
+		{[]int{1, 0, 0, 0, 1}, 1},
+		{[]int{0, 0, 1, 0, 0}, 2},
+		{[]int{1, 1, 1}, 0},
+	}
+	for _, c := range cases {
+		if got := maxPlantable(c.bed); got != c.want {
+			t.Errorf("max plantable in %v = %d, want %d", c.bed, got, c.want)
+		}
+	}
+}

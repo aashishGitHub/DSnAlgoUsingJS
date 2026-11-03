@@ -195,3 +195,85 @@ func TestFindMedianSortedArrays(t *testing.T) {
 		}
 	}
 }
+
+func TestBinarySearch(t *testing.T) {
+	nums := []int{-1, 0, 3, 5, 9, 12}
+	cases := []struct{ target, want int }{
+		{9, 4}, {-1, 0}, {12, 5}, {2, -1}, {13, -1}, {-5, -1},
+	}
+	for _, c := range cases {
+		if got := BinarySearch(nums, c.target); got != c.want {
+			t.Errorf("BinarySearch(%v, %d) = %d, want %d", nums, c.target, got, c.want)
+		}
+	}
+	if got := BinarySearch(nil, 1); got != -1 {
+		t.Errorf("BinarySearch(nil, 1) = %d, want -1", got)
+	}
+	if got := BinarySearch([]int{5}, 5); got != 0 {
+		t.Errorf("BinarySearch([5], 5) = %d, want 0", got)
+	}
+}
+
+// The closed-interval template must agree with the half-open one wherever the
+// target is actually present.
+func TestBinarySearchAgreesWithLowerBound(t *testing.T) {
+	nums := []int{1, 3, 3, 5, 8, 13, 21}
+	for _, target := range []int{1, 3, 5, 8, 13, 21} {
+		idx := BinarySearch(nums, target)
+		if idx < 0 || nums[idx] != target {
+			t.Fatalf("BinarySearch(%d) = %d, not a valid hit", target, idx)
+		}
+		if lb := LowerBound(nums, target); nums[lb] != target {
+			t.Fatalf("LowerBound(%d) = %d disagrees", target, lb)
+		}
+	}
+}
+
+func TestMySqrt(t *testing.T) {
+	cases := []struct{ x, want int }{
+		{0, 0}, {1, 1}, {2, 1}, {3, 1}, {4, 2}, {8, 2}, {9, 3},
+		{15, 3}, {16, 4}, {24, 4}, {25, 5}, {2147395599, 46339},
+	}
+	for _, c := range cases {
+		if got := MySqrt(c.x); got != c.want {
+			t.Errorf("MySqrt(%d) = %d, want %d", c.x, got, c.want)
+		}
+	}
+}
+
+// The truncated root r must satisfy r² <= x < (r+1)² for every x — a property
+// check rather than a table, so it cannot be satisfied by a lucky table.
+func TestMySqrtInvariant(t *testing.T) {
+	for x := 0; x <= 2000; x++ {
+		r := MySqrt(x)
+		if r*r > x || (r+1)*(r+1) <= x {
+			t.Fatalf("MySqrt(%d) = %d violates r² <= x < (r+1)²", x, r)
+		}
+	}
+}
+
+func TestIsPerfectSquare(t *testing.T) {
+	cases := []struct {
+		num  int
+		want bool
+	}{
+		{1, true}, {4, true}, {9, true}, {16, true}, {808201, true},
+		{2, false}, {3, false}, {14, false}, {0, false}, {-4, false},
+	}
+	for _, c := range cases {
+		if got := IsPerfectSquare(c.num); got != c.want {
+			t.Errorf("IsPerfectSquare(%d) = %v, want %v", c.num, got, c.want)
+		}
+	}
+}
+
+// IsPerfectSquare and MySqrt must never disagree.
+func TestIsPerfectSquareAgreesWithMySqrt(t *testing.T) {
+	for n := 1; n <= 1000; n++ {
+		r := MySqrt(n)
+		if want := r*r == n; IsPerfectSquare(n) != want {
+			t.Fatalf("disagreement at %d: IsPerfectSquare=%v, MySqrt-based=%v",
+				n, IsPerfectSquare(n), want)
+		}
+	}
+}

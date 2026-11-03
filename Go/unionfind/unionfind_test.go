@@ -107,3 +107,43 @@ func TestFindRedundantConnection(t *testing.T) {
 		}
 	}
 }
+
+func TestHasCycleUndirected(t *testing.T) {
+	cases := []struct {
+		n     int
+		edges [][]int
+		want  bool
+	}{
+		{3, [][]int{{0, 1}, {1, 2}, {2, 0}}, true},         // triangle
+		{3, [][]int{{0, 1}, {1, 2}}, false},                // path
+		{4, [][]int{{0, 1}, {2, 3}}, false},                // two disjoint edges
+		{4, [][]int{{0, 1}, {1, 2}, {2, 3}, {3, 1}}, true}, // cycle in one part
+		{2, [][]int{{0, 1}, {0, 1}}, true},                 // duplicate edge
+		{5, nil, false},                                    // no edges at all
+		{1, [][]int{{0, 0}}, true},                         // self loop
+	}
+	for _, c := range cases {
+		if got := HasCycleUndirected(c.n, c.edges); got != c.want {
+			t.Errorf("HasCycleUndirected(%d, %v) = %v, want %v", c.n, c.edges, got, c.want)
+		}
+	}
+}
+
+// A valid tree must be acyclic; and an acyclic graph is a tree only if it is
+// also connected. This pins the "strictly stronger" claim in the doc comment.
+func TestHasCycleUndirectedVsValidTree(t *testing.T) {
+	// A forest: acyclic but NOT a tree (two components).
+	n, edges := 4, [][]int{{0, 1}, {2, 3}}
+	if HasCycleUndirected(n, edges) {
+		t.Error("a forest has no cycle")
+	}
+	if ValidTree(n, edges) {
+		t.Error("a forest is not a valid tree — it is disconnected")
+	}
+
+	// A genuine tree: acyclic AND connected.
+	n, edges = 4, [][]int{{0, 1}, {1, 2}, {2, 3}}
+	if HasCycleUndirected(n, edges) || !ValidTree(n, edges) {
+		t.Error("a path over every node is an acyclic, connected tree")
+	}
+}

@@ -128,3 +128,162 @@ func TestIntervalIntersection(t *testing.T) {
 		t.Errorf("disjoint = %v", got)
 	}
 }
+
+func TestIntervalsOverlap(t *testing.T) {
+	cases := []struct {
+		a, b []int
+		want bool
+	}{
+		{[]int{1, 3}, []int{2, 4}, true},  // partial
+		{[]int{1, 5}, []int{2, 3}, true},  // containment
+		{[]int{1, 2}, []int{2, 3}, true},  // touching counts (closed intervals)
+		{[]int{1, 2}, []int{3, 4}, false}, // disjoint, a first
+		{[]int{3, 4}, []int{1, 2}, false}, // disjoint, b first
+		{[]int{1, 1}, []int{1, 1}, true},  // degenerate points
+	}
+	for _, c := range cases {
+		if got := IntervalsOverlap(c.a, c.b); got != c.want {
+			t.Errorf("IntervalsOverlap(%v, %v) = %v, want %v", c.a, c.b, got, c.want)
+		}
+		// The predicate must be symmetric.
+		if got := IntervalsOverlap(c.b, c.a); got != c.want {
+			t.Errorf("IntervalsOverlap is asymmetric for %v / %v", c.a, c.b)
+		}
+	}
+}
+
+func TestIsIntervalCovered(t *testing.T) {
+	cases := []struct {
+		covered, covering []int
+		want              bool
+	}{
+		{[]int{2, 3}, []int{1, 5}, true},
+		{[]int{1, 5}, []int{1, 5}, true},  // identical counts as covered
+		{[]int{1, 6}, []int{1, 5}, false}, // extends past the right edge
+		{[]int{0, 3}, []int{1, 5}, false}, // starts before the left edge
+		{[]int{2, 4}, []int{3, 9}, false}, // overlaps but is not contained
+	}
+	for _, c := range cases {
+		if got := IsIntervalCovered(c.covered, c.covering); got != c.want {
+			t.Errorf("IsIntervalCovered(%v, %v) = %v, want %v",
+				c.covered, c.covering, got, c.want)
+		}
+	}
+}
+
+// Containment must imply overlap, but never the reverse.
+func TestCoveredImpliesOverlap(t *testing.T) {
+	covered, covering := []int{2, 3}, []int{1, 5}
+	if IsIntervalCovered(covered, covering) && !IntervalsOverlap(covered, covering) {
+		t.Error("an interval covered by another must also overlap it")
+	}
+	a, b := []int{1, 3}, []int{2, 4}
+	if IntervalsOverlap(a, b) && IsIntervalCovered(a, b) {
+		t.Error("overlapping is weaker than covering; this pair is not contained")
+	}
+}
+
+func TestSortIntervalsByStartAndEnd(t *testing.T) {
+	input := [][]int{{5, 6}, {1, 9}, {3, 4}}
+
+	byStart := SortIntervalsByStart(input)
+	if want := [][]int{{1, 9}, {3, 4}, {5, 6}}; !reflect.DeepEqual(byStart, want) {
+		t.Errorf("SortIntervalsByStart = %v, want %v", byStart, want)
+	}
+
+	byEnd := SortIntervalsByEnd(input)
+	if want := [][]int{{3, 4}, {5, 6}, {1, 9}}; !reflect.DeepEqual(byEnd, want) {
+		t.Errorf("SortIntervalsByEnd = %v, want %v", byEnd, want)
+	}
+}
+
+// Unlike the JS twin (Array.sort mutates), the Go versions must not disturb
+// the caller's slice — the doc comment promises this.
+func TestSortIntervalsDoesNotMutateInput(t *testing.T) {
+	input := [][]int{{5, 6}, {1, 9}, {3, 4}}
+	SortIntervalsByStart(input)
+	SortIntervalsByEnd(input)
+	if want := [][]int{{5, 6}, {1, 9}, {3, 4}}; !reflect.DeepEqual(input, want) {
+		t.Errorf("input was reordered: got %v, want %v", input, want)
+	}
+}
+
+func TestFindMinArrowShots(t *testing.T) {
+	cases := []struct {
+		points [][]int
+		want   int
+	}{
+		{[][]int{{10, 16}, {2, 8}, {1, 6}, {7, 12}}, 2},
+		{[][]int{{1, 2}, {3, 4}, {5, 6}, {7, 8}}, 4}, // all disjoint
+		{[][]int{{1, 2}, {2, 3}, {3, 4}, {4, 5}}, 2}, // touching share arrows
+		{[][]int{{1, 10}, {2, 9}, {3, 8}}, 1},        // nested: one arrow
+		{[][]int{{1, 2}}, 1},
+		{nil, 0},
+	}
+	for _, c := range cases {
+		if got := FindMinArrowShots(c.points); got != c.want {
+			t.Errorf("FindMinArrowShots(%v) = %d, want %d", c.points, got, c.want)
+		}
+	}
+}
+
+func TestRemoveCoveredIntervals(t *testing.T) {
+	cases := []struct {
+		intervals [][]int
+		want      int
+	}{
+		{[][]int{{1, 4}, {3, 6}, {2, 8}}, 2},
+		{[][]int{{1, 4}, {2, 3}}, 1},
+		{[][]int{{1, 2}, {1, 4}, {3, 4}}, 1},
+		{[][]int{{1, 2}, {3, 4}, {5, 6}}, 3}, // nothing covers anything
+		{[][]int{{1, 5}}, 1},
+		{nil, 0},
+	}
+	for _, c := range cases {
+		if got := RemoveCoveredIntervals(c.intervals); got != c.want {
+			t.Errorf("RemoveCoveredIntervals(%v) = %d, want %d", c.intervals, got, c.want)
+		}
+	}
+}
+
+// The tie-break must sort equal starts by DESCENDING end. With the wrong tie
+// break, [1,4] would be judged covered by [1,2] and this would return 1.
+func TestRemoveCoveredIntervalsTieBreak(t *testing.T) {
+	if got := RemoveCoveredIntervals([][]int{{1, 2}, {1, 4}}); got != 1 {
+		t.Errorf("got %d, want 1 — [1,2] is covered by [1,4]", got)
+	}
+	if got := RemoveCoveredIntervals([][]int{{1, 4}, {1, 4}}); got != 1 {
+		t.Errorf("got %d, want 1 — identical intervals cover each other", got)
+	}
+}
+
+func TestEmployeeFreeTime(t *testing.T) {
+	cases := []struct {
+		schedule [][][]int
+		want     [][]int
+	}{
+		{
+			[][][]int{{{1, 2}, {5, 6}}, {{1, 3}}, {{4, 10}}},
+			[][]int{{3, 4}},
+		},
+		{
+			[][][]int{{{1, 3}, {6, 7}}, {{2, 4}}, {{2, 5}, {9, 12}}},
+			[][]int{{5, 6}, {7, 9}},
+		},
+		{ // one employee, gaps are their own idle time
+			[][][]int{{{1, 2}, {4, 5}}},
+			[][]int{{2, 4}},
+		},
+		{ // touching intervals leave no free time
+			[][][]int{{{1, 2}}, {{2, 3}}},
+			[][]int{},
+		},
+		{nil, [][]int{}},
+	}
+	for _, c := range cases {
+		got := EmployeeFreeTime(c.schedule)
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("EmployeeFreeTime(%v) = %v, want %v", c.schedule, got, c.want)
+		}
+	}
+}

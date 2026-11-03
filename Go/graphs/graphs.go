@@ -1,302 +1,26 @@
-// Package graphs covers grid and graph traversal.
+// Package graphs covers traversal of a real graph — adjacency lists and node
+// pointers, as opposed to a grid.
 //
-// PATTERN         DFS / BFS with a visited marker
-// WHEN TO USE     islands, regions, flood fill, "can I reach", "how far",
-// "how long until everything is infected", cloning a graph.
-// WASTE IT KILLS  Re-exploring cells or nodes already accounted for.
+// PATTERN         DFS / BFS with a visited set
+// WHEN TO USE     "clone this graph", "are these connected", "shortest hop
+// count", bipartite checks, word ladders.
+// WASTE IT KILLS  Re-exploring nodes already accounted for — and, when
+// cloning, creating a second copy of a node you have already copied.
 //
-// DFS OR BFS? THE ONLY QUESTION THAT MATTERS:
-//   - Just need to know WHETHER things are connected, or to enumerate a region?
-//     DFS. It is shorter and recursion carries the state for you.
-//   - Need DISTANCE, "fewest steps", or "how many minutes"? BFS. It visits in
-//     order of distance, so the first arrival is the shortest — DFS gives no
-//     such guarantee on an unweighted graph.
+// DFS OR BFS? Same rule as everywhere: DFS for connectivity and enumeration,
+// BFS when the answer is a DISTANCE in edges, because BFS visits in order of
+// distance and the first arrival is therefore the shortest.
 //
-// MULTI-SOURCE BFS is the underused one: seed the queue with EVERY starting
-// point before the loop, and all sources expand in lockstep. That turns "how
-// long until the whole grid is affected" from n separate searches into one.
+// THE VISITED SET IS THE WHOLE ALGORITHM in a cyclic graph. Without it, a
+// cycle makes any traversal loop forever; with it, every node is handled once
+// and the traversal is O(V + E).
 //
-// GO NOTE — recursion depth: a 1000x1000 grid can nest a million frames deep.
-// Go's goroutine stacks grow dynamically (up to 1 GB), so this survives where a
-// fixed-stack language would overflow. Still prefer BFS for very large grids.
+// WHERE THE RELATED PROBLEMS LIVE (this tree splits by pattern, not by shape):
+//   - grid problems (islands, flood fill, spreading) -> islandsmatrix
+//   - dependency ordering (course schedule, alien dictionary) -> toposort
+//   - connectivity via disjoint sets (components, redundant edge) -> unionfind
+//   - weighted shortest paths (Dijkstra, Bellman-Ford) -> shortestpath
 package graphs
-
-// directions is the four-neighbour offset table. Reaching for a table instead of
-// four copy-pasted recursive calls is what keeps these functions short — and it
-// generalises to 8 directions by adding the diagonals.
-var directions = [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
-
-// ---------------------------------------------------------------------------
-// Counting and measuring regions
-// ---------------------------------------------------------------------------
-
-// NumIslands counts connected groups of '1' cells (LC200). O(rows·cols).
-//
-// MUTATES grid: sinking each visited cell to '0' IS the visited set, which
-// costs no extra space. If the caller needs the grid intact, say so and use a
-// separate visited [][]bool — mention the trade-off rather than silently
-// destroying the input.
-//
-// Every cell is visited at most twice (once by the outer scan, once by a sink),
-// so despite the nested loop plus recursion this is linear in the cell count.
-func NumIslands(grid [][]byte) int {
-	if len(grid) == 0 || len(grid[0]) == 0 {
-		return 0
-	}
-	rows, cols := len(grid), len(grid[0])
-
-	var sink func(r, c int)
-	sink = func(r, c int) {
-		if r < 0 || r >= rows || c < 0 || c >= cols || grid[r][c] != '1' {
-			return // off the grid, water, or already sunk
-		}
-		grid[r][c] = '0' // mark BEFORE recursing, or neighbours bounce back
-		for _, d := range directions {
-			sink(r+d[0], c+d[1])
-		}
-	}
-
-	count := 0
-	for r := range rows {
-		for c := range cols {
-			if grid[r][c] == '1' {
-				count++ // a cell that survived the scan starts a new island
-				sink(r, c)
-			}
-		}
-	}
-	return count
-}
-
-// MaxAreaOfIsland returns the size of the largest island (LC695).
-// Same sweep as NumIslands, but the DFS RETURNS a count instead of nothing.
-func MaxAreaOfIsland(grid [][]int) int {
-	if len(grid) == 0 || len(grid[0]) == 0 {
-		return 0
-	}
-	rows, cols := len(grid), len(grid[0])
-
-	var area func(r, c int) int
-	area = func(r, c int) int {
-		if r < 0 || r >= rows || c < 0 || c >= cols || grid[r][c] != 1 {
-			return 0
-		}
-		grid[r][c] = 0
-		size := 1
-		for _, d := range directions {
-			size += area(r+d[0], c+d[1])
-		}
-		return size
-	}
-
-	best := 0
-	for r := range rows {
-		for c := range cols {
-			if grid[r][c] == 1 {
-				best = max(best, area(r, c))
-			}
-		}
-	}
-	return best
-}
-
-// ---------------------------------------------------------------------------
-// Searching INWARD from the border — the reverse-thinking trick
-// ---------------------------------------------------------------------------
-
-// PacificAtlantic returns cells that can drain to BOTH oceans (LC417).
-//
-// THE REFRAME THAT COLLAPSES THE COST: asking "where can this cell flow?" for
-// every cell repeats enormous amounts of work. Instead invert the question and
-// climb UPHILL from each ocean's border, marking everything that could have
-// drained there. Two sweeps, then intersect. O(rows·cols) instead of O((rc)²).
-func PacificAtlantic(heights [][]int) [][]int {
-	if len(heights) == 0 || len(heights[0]) == 0 {
-		return nil
-	}
-	rows, cols := len(heights), len(heights[0])
-	pacific := make([][]bool, rows)
-	atlantic := make([][]bool, rows)
-	for i := range rows {
-		pacific[i] = make([]bool, cols)
-		atlantic[i] = make([]bool, cols)
-	}
-
-	// climb walks to neighbours that are >= the current height (uphill), which
-	// is exactly the reverse of water flowing downhill.
-	var climb func(r, c int, seen [][]bool, prev int)
-	climb = func(r, c int, seen [][]bool, prev int) {
-		if r < 0 || r >= rows || c < 0 || c >= cols || seen[r][c] || heights[r][c] < prev {
-			return
-		}
-		seen[r][c] = true
-		for _, d := range directions {
-			climb(r+d[0], c+d[1], seen, heights[r][c])
-		}
-	}
-
-	for c := range cols {
-		climb(0, c, pacific, heights[0][c])            // top edge
-		climb(rows-1, c, atlantic, heights[rows-1][c]) // bottom edge
-	}
-	for r := range rows {
-		climb(r, 0, pacific, heights[r][0])            // left edge
-		climb(r, cols-1, atlantic, heights[r][cols-1]) // right edge
-	}
-
-	out := [][]int{}
-	for r := range rows {
-		for c := range cols {
-			if pacific[r][c] && atlantic[r][c] {
-				out = append(out, []int{r, c})
-			}
-		}
-	}
-	return out
-}
-
-// SolveSurroundedRegions flips every 'O' region NOT touching the border to 'X'
-// (LC130). Mutates the board.
-//
-// SAME INVERSION: identifying surrounded regions directly means proving a
-// negative. Instead mark the regions reachable from the border as safe ('T'),
-// then everything still 'O' is by definition enclosed. Two passes, no bookkeeping.
-func SolveSurroundedRegions(board [][]byte) {
-	if len(board) == 0 || len(board[0]) == 0 {
-		return
-	}
-	rows, cols := len(board), len(board[0])
-
-	var markSafe func(r, c int)
-	markSafe = func(r, c int) {
-		if r < 0 || r >= rows || c < 0 || c >= cols || board[r][c] != 'O' {
-			return
-		}
-		board[r][c] = 'T' // temporary "reachable from the border" marker
-		for _, d := range directions {
-			markSafe(r+d[0], c+d[1])
-		}
-	}
-
-	for r := range rows {
-		markSafe(r, 0)
-		markSafe(r, cols-1)
-	}
-	for c := range cols {
-		markSafe(0, c)
-		markSafe(rows-1, c)
-	}
-	for r := range rows {
-		for c := range cols {
-			switch board[r][c] {
-			case 'O':
-				board[r][c] = 'X' // never reached => enclosed
-			case 'T':
-				board[r][c] = 'O' // restore the safe ones
-			}
-		}
-	}
-}
-
-// ---------------------------------------------------------------------------
-// Multi-source BFS: "how long until everything is covered"
-// ---------------------------------------------------------------------------
-
-// OrangesRotting returns the minutes until no fresh orange remains, or -1 if
-// some orange can never rot (LC994). O(rows·cols).
-//
-// WHY MULTI-SOURCE: every already-rotten orange starts spreading at minute 0
-// simultaneously. Seeding the queue with all of them makes one BFS compute the
-// true parallel spread; looping a separate BFS per source would be both slower
-// and wrong about the timing.
-//
-// The `fresh` counter is what distinguishes "finished" from "unreachable" — a
-// walled-off orange leaves the count above zero.
-func OrangesRotting(grid [][]int) int {
-	if len(grid) == 0 || len(grid[0]) == 0 {
-		return 0
-	}
-	rows, cols := len(grid), len(grid[0])
-	queue := [][2]int{}
-	fresh := 0
-	for r := range rows {
-		for c := range cols {
-			switch grid[r][c] {
-			case 1:
-				fresh++
-			case 2:
-				queue = append(queue, [2]int{r, c}) // every source, up front
-			}
-		}
-	}
-	if fresh == 0 {
-		return 0 // nothing to rot: not -1
-	}
-
-	minutes := 0
-	for len(queue) > 0 && fresh > 0 {
-		size := len(queue) // freeze this minute's wavefront
-		for range size {
-			cell := queue[0]
-			queue = queue[1:]
-			for _, d := range directions {
-				r, c := cell[0]+d[0], cell[1]+d[1]
-				if r < 0 || r >= rows || c < 0 || c >= cols || grid[r][c] != 1 {
-					continue
-				}
-				grid[r][c] = 2
-				fresh--
-				queue = append(queue, [2]int{r, c})
-			}
-		}
-		minutes++ // one level of BFS == one minute
-	}
-	if fresh > 0 {
-		return -1 // unreachable oranges remain
-	}
-	return minutes
-}
-
-// WallsAndGates fills each empty room with its distance to the nearest gate
-// (LC286 / "Islands and Treasure"). Mutates rooms.
-//
-// Encoding: -1 is a wall, 0 is a gate, and Inf marks an unreached room.
-// Multi-source BFS from every gate at once gives each room its nearest distance
-// on first arrival — that is the property that makes BFS correct here.
-const Inf = 1 << 30
-
-func WallsAndGates(rooms [][]int) {
-	if len(rooms) == 0 || len(rooms[0]) == 0 {
-		return
-	}
-	rows, cols := len(rooms), len(rooms[0])
-	queue := [][2]int{}
-	for r := range rows {
-		for c := range cols {
-			if rooms[r][c] == 0 {
-				queue = append(queue, [2]int{r, c})
-			}
-		}
-	}
-	dist := 0
-	for len(queue) > 0 {
-		size := len(queue)
-		dist++
-		for range size {
-			cell := queue[0]
-			queue = queue[1:]
-			for _, d := range directions {
-				r, c := cell[0]+d[0], cell[1]+d[1]
-				// Only Inf rooms are unvisited; walls and closer rooms are skipped.
-				if r < 0 || r >= rows || c < 0 || c >= cols || rooms[r][c] != Inf {
-					continue
-				}
-				rooms[r][c] = dist
-				queue = append(queue, [2]int{r, c})
-			}
-		}
-	}
-}
 
 // ---------------------------------------------------------------------------
 // General graphs
@@ -332,4 +56,227 @@ func CloneGraph(node *Node) *Node {
 		return clone
 	}
 	return dfs(node)
+}
+
+// ---------------------------------------------------------------------------
+// PARITY BLOCK — mirrored from the JavaScript side
+// (DSA_ProblemSolving_patterns/src/problems/Graph/graphPatterns.ts).
+// The narrative lives in the JS file; only "GO NOTE" material is added here.
+// ---------------------------------------------------------------------------
+
+// BuildAdjacencyList turns an edge list into an adjacency list over nodes
+// 0..n-1. O(V + E). JS: buildAdjacencyList.
+//
+// THE STEP PEOPLE SKIP AND THEN REGRET: almost every graph problem hands you
+// an edge list, and almost every algorithm wants an adjacency list. Doing this
+// conversion first, as its own named step, is what stops the traversal from
+// being tangled up with input parsing.
+//
+// The `directed` flag is the entire difference between a one-way and a two-way
+// graph: an undirected graph is just a directed one where every edge is added
+// in both directions.
+//
+// GO NOTE — a map[int][]int is used to mirror the JS shape, but for nodes
+// numbered 0..n-1 a [][]int is strictly better in Go: contiguous, no hashing,
+// and indexable directly. The map earns its place only when node IDs are
+// sparse or not integers. Note also that appending to a missing map key WORKS
+// without initialisation — append(nil, v) allocates — which is why no
+// "if the key is absent, create the slice" guard is needed here.
+func BuildAdjacencyList(n int, edges [][]int, directed bool) map[int][]int {
+	adj := make(map[int][]int, n)
+	for i := 0; i < n; i++ {
+		adj[i] = []int{} // ensure isolated nodes still appear as keys
+	}
+	for _, e := range edges {
+		u, v := e[0], e[1]
+		adj[u] = append(adj[u], v)
+		if !directed {
+			adj[v] = append(adj[v], u)
+		}
+	}
+	return adj
+}
+
+// BFSTraversal returns nodes in breadth-first order from start.
+// O(V + E) time, O(V) space. JS: bfsTraversal.
+//
+// ⭐ MARK ON ENQUEUE, NOT ON DEQUEUE. This is the one detail that matters. If
+// you only mark a node when you pop it, a node reachable from two different
+// neighbours gets pushed twice and appears twice in the output — and in a
+// dense graph the queue can blow up to O(E). Marking as it enters the queue
+// makes "in the queue" and "visited" the same thing.
+//
+// GO NOTE — `queue = queue[1:]` pops in O(1) by advancing the slice header,
+// where JS's queue.shift() re-indexes the whole array and is O(n), making the
+// JS twin quietly O(V²) on a large graph. The trade-off is that the popped
+// elements stay reachable in the backing array until the slice is collected —
+// irrelevant here, but worth knowing for a long-lived queue.
+func BFSTraversal(adj map[int][]int, start int) []int {
+	order := []int{}
+	visited := map[int]bool{start: true} // marked on ENQUEUE — see above
+	queue := []int{start}
+
+	for len(queue) > 0 {
+		node := queue[0]
+		queue = queue[1:]
+		order = append(order, node)
+
+		for _, next := range adj[node] {
+			if !visited[next] {
+				visited[next] = true
+				queue = append(queue, next)
+			}
+		}
+	}
+	return order
+}
+
+// DFSTraversal returns nodes in depth-first order from start.
+// O(V + E) time, O(V) space. JS: dfsTraversal.
+//
+// The visited check sits at the TOP of the recursion rather than before each
+// call, so a node reached by several paths is handled once and the cycle case
+// needs no separate guard.
+//
+// ⚠️ BOTH TRAVERSALS ONLY REACH start'S COMPONENT. To cover a disconnected
+// graph you must loop over every node and traverse from each unvisited one —
+// which is exactly what IsBipartite below does, and why it has an outer loop.
+func DFSTraversal(adj map[int][]int, start int) []int {
+	order := []int{}
+	visited := map[int]bool{}
+
+	var dfs func(node int)
+	dfs = func(node int) {
+		if visited[node] {
+			return
+		}
+		visited[node] = true
+		order = append(order, node)
+		for _, next := range adj[node] {
+			dfs(next)
+		}
+	}
+
+	dfs(start)
+	return order
+}
+
+// IsBipartite reports whether the graph can be 2-coloured (LC785).
+// O(V + E) time, O(V) space. JS: isBipartite.
+//
+// THE EQUIVALENCE THAT MAKES IT EASY: a graph is bipartite iff it contains no
+// ODD-LENGTH cycle. You never have to look for cycles though — just try to
+// 2-colour it. Give a start node colour 0, every neighbour the opposite
+// colour, and if you ever meet an edge whose two ends already share a colour,
+// an odd cycle exists and the answer is false.
+//
+// THE OUTER LOOP IS NOT OPTIONAL: the graph may be disconnected, and each
+// component must be coloured from its own seed. Colouring only from node 0 is
+// the standard wrong answer.
+//
+// GO NOTE — the colour slice is initialised to -1 for "uncoloured", because
+// Go zero-initialises to 0 and 0 is a real colour here. Any sentinel scheme
+// that collides with a valid value is a bug waiting to happen; the alternative
+// is a separate []bool "coloured" slice.
+func IsBipartite(graph [][]int) bool {
+	n := len(graph)
+	colour := make([]int, n)
+	for i := range colour {
+		colour[i] = -1 // -1 = not yet coloured; 0 is a real colour
+	}
+
+	for start := 0; start < n; start++ {
+		if colour[start] != -1 {
+			continue // this component is already done
+		}
+
+		colour[start] = 0
+		queue := []int{start}
+
+		for len(queue) > 0 {
+			node := queue[0]
+			queue = queue[1:]
+
+			for _, neighbour := range graph[node] {
+				switch {
+				case colour[neighbour] == -1:
+					colour[neighbour] = 1 - colour[node] // flip 0<->1
+					queue = append(queue, neighbour)
+				case colour[neighbour] == colour[node]:
+					return false // same colour across an edge => odd cycle
+				}
+			}
+		}
+	}
+	return true
+}
+
+// LadderLength is Word Ladder (LC127): the number of words in the shortest
+// transformation chain from beginWord to endWord, changing one letter at a
+// time and staying inside wordList. Returns 0 when unreachable.
+// O(N·L²) time where N = len(wordList) and L = word length.
+// JS: ladderLength.
+//
+// ⭐ TWO IDEAS, AND THE SECOND IS THE INTERESTING ONE:
+//
+//  1. This is BFS, because the question is a DISTANCE ("shortest chain"). The
+//     graph is implicit: words are nodes, and an edge joins two words that
+//     differ in exactly one letter.
+//
+//  2. DO NOT BUILD THAT GRAPH BY COMPARING EVERY PAIR — that is O(N²·L) and
+//     is the answer that runs out of time. Instead bucket words by WILDCARD
+//     PATTERN: "hot" files under "*ot", "h*t" and "ho*". Two words are
+//     neighbours exactly when they share a bucket, so neighbours are found in
+//     O(L) lookups instead of O(N) comparisons. Precomputing a cheap key that
+//     groups related items is the transferable move — the same trick as
+//     grouping anagrams by their sorted letters.
+//
+// The level-by-level loop (rather than a per-node queue) is what makes the
+// step count easy to reason about: one full level consumed = one more word in
+// the chain.
+func LadderLength(beginWord, endWord string, wordList []string) int {
+	dictionary := make(map[string]bool, len(wordList))
+	for _, w := range wordList {
+		dictionary[w] = true
+	}
+	if !dictionary[endWord] {
+		return 0 // not in the dictionary, so unreachable by definition
+	}
+
+	// Bucket every word under each of its wildcard patterns — see idea 2.
+	buckets := map[string][]string{}
+	for word := range dictionary {
+		for i := 0; i < len(word); i++ {
+			pattern := word[:i] + "*" + word[i+1:]
+			buckets[pattern] = append(buckets[pattern], word)
+		}
+	}
+
+	visited := map[string]bool{beginWord: true} // mark on ENQUEUE
+	queue := []string{beginWord}
+	steps := 1 // the chain length counts beginWord itself
+
+	for len(queue) > 0 {
+		nextLevel := []string{}
+
+		for _, word := range queue {
+			if word == endWord {
+				return steps
+			}
+			for i := 0; i < len(word); i++ {
+				pattern := word[:i] + "*" + word[i+1:]
+				for _, neighbour := range buckets[pattern] {
+					if !visited[neighbour] {
+						visited[neighbour] = true
+						nextLevel = append(nextLevel, neighbour)
+					}
+				}
+			}
+		}
+
+		queue = nextLevel
+		steps++ // one whole level consumed = one more word in the chain
+	}
+
+	return 0 // queue drained without reaching endWord
 }

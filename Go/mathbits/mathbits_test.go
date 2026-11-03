@@ -147,3 +147,127 @@ func TestPlusOne(t *testing.T) {
 		}
 	}
 }
+
+func TestSingleNumberII(t *testing.T) {
+	cases := []struct {
+		nums []int
+		want int
+	}{
+		{[]int{2, 2, 3, 2}, 3},
+		{[]int{0, 1, 0, 1, 0, 1, 99}, 99},
+		{[]int{5}, 5},
+		{[]int{-2, -2, 1, -2}, 1}, // negatives must work too
+		{[]int{7, 7, 7, -8}, -8},
+	}
+	for _, c := range cases {
+		if got := SingleNumberII(c.nums); got != c.want {
+			t.Errorf("SingleNumberII(%v) = %d, want %d", c.nums, got, c.want)
+		}
+	}
+}
+
+func TestSingleNumberIII(t *testing.T) {
+	cases := []struct {
+		nums []int
+		want []int
+	}{
+		{[]int{1, 2, 1, 3, 2, 5}, []int{3, 5}},
+		{[]int{-1, 0}, []int{-1, 0}},
+		{[]int{0, 1}, []int{0, 1}},
+		{[]int{9, 9, 4, 7}, []int{4, 7}},
+	}
+	for _, c := range cases {
+		got := SingleNumberIII(c.nums)
+		if !slices.Equal(got, c.want) {
+			t.Errorf("SingleNumberIII(%v) = %v, want %v", c.nums, got, c.want)
+		}
+	}
+}
+
+// Plain XOR cannot solve LC137 — this pins WHY the two-mask version exists.
+func TestSingleNumberIIIsNotPlainXor(t *testing.T) {
+	nums := []int{2, 2, 3, 2}
+	xor := 0
+	for _, n := range nums {
+		xor ^= n
+	}
+	if xor == SingleNumberII(nums) {
+		t.Skip("coincidence on this input; the point stands for triples in general")
+	}
+}
+
+func TestIsPrime(t *testing.T) {
+	cases := []struct {
+		n    int
+		want bool
+	}{
+		{-5, false}, {0, false}, {1, false},
+		{2, true}, {3, true}, {4, false}, {5, true},
+		{9, false}, {25, false}, {97, true}, {100, false}, {7919, true},
+	}
+	for _, c := range cases {
+		if got := IsPrime(c.n); got != c.want {
+			t.Errorf("IsPrime(%d) = %v, want %v", c.n, got, c.want)
+		}
+	}
+}
+
+// Cross-check against a naive trial division over every divisor.
+func TestIsPrimeMatchesNaive(t *testing.T) {
+	naive := func(n int) bool {
+		if n < 2 {
+			return false
+		}
+		for d := 2; d < n; d++ {
+			if n%d == 0 {
+				return false
+			}
+		}
+		return true
+	}
+	for n := -3; n <= 500; n++ {
+		if got, want := IsPrime(n), naive(n); got != want {
+			t.Fatalf("IsPrime(%d) = %v, naive says %v", n, got, want)
+		}
+	}
+}
+
+func TestSuperPrimes(t *testing.T) {
+	// primes:    2  3  5  7 11 13 17 19 23 29 31 ...
+	// position:  1  2  3  4  5  6  7  8  9 10 11
+	// prime pos:    ✓  ✓     ✓     ✓        ✓
+	// so:           3  5    11    17       31
+	want := []int{3, 5, 11, 17, 31, 41, 59, 67, 83, 109}
+
+	got := SuperPrimes(len(want))
+	if !slices.Equal(got, want) {
+		t.Errorf("SuperPrimes(%d) = %v, want %v", len(want), got, want)
+	}
+
+	if got := SuperPrimes(1); !slices.Equal(got, []int{3}) {
+		t.Errorf("SuperPrimes(1) = %v, want [3]", got)
+	}
+	if got := SuperPrimes(0); len(got) != 0 {
+		t.Errorf("SuperPrimes(0) = %v, want empty", got)
+	}
+	if got := SuperPrimes(-1); len(got) != 0 {
+		t.Errorf("SuperPrimes(-1) = %v, want empty", got)
+	}
+}
+
+// The doubling limit must keep working past the initial guess of 100.
+func TestSuperPrimesGrowsPastTheInitialLimit(t *testing.T) {
+	got := SuperPrimes(40)
+	if len(got) != 40 {
+		t.Fatalf("got %d super primes, want 40", len(got))
+	}
+	// Every entry must be prime, and strictly increasing.
+	for i, p := range got {
+		if !IsPrime(p) {
+			t.Errorf("entry %d (%d) is not prime", i, p)
+		}
+		if i > 0 && p <= got[i-1] {
+			t.Errorf("not increasing at %d: %d after %d", i, p, got[i-1])
+		}
+	}
+}

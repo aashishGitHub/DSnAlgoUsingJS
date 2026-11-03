@@ -1,5 +1,9 @@
 # Islands/Matrix Traversal Pattern
 
+> 📣 **Teaching this to someone?** See [TEACH.md](./TEACH.md) — a demo-first walkthrough of
+> all eleven problems in this folder, each with a symptom to open on, the one idea that
+> carries it, what to ignore, and a sabotage to run live.
+
 The Islands/Matrix Traversal pattern is used for efficient traversal of 2D arrays or matrices. This pattern is essential for problems involving connected components, path finding, or matrix manipulation where you need to explore adjacent cells systematically.
 
 ## Pattern Types

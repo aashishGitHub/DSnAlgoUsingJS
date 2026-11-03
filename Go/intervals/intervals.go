@@ -166,3 +166,160 @@ func IntervalIntersection(a, b [][]int) [][]int {
 	}
 	return out
 }
+
+// ---------------------------------------------------------------------------
+// PARITY BLOCK — mirrored from the JavaScript side
+// (DSA_ProblemSolving_patterns/src/problems/MergeIntervals/).
+// The narrative lives in the JS files; only "GO NOTE" material is added here.
+// ---------------------------------------------------------------------------
+
+// IntervalsOverlap reports whether two closed intervals share any point.
+// O(1). JS: intervalsOverlap.
+//
+// ⭐ THE PREDICATE THE WHOLE PATTERN IS BUILT ON, and it is worth deriving
+// once rather than memorising: two intervals overlap iff
+//
+//	a.start <= b.end  AND  b.start <= a.end
+//
+// The reason that is easier to get right than the alternatives: there are only
+// TWO ways NOT to overlap — a entirely left of b, or a entirely right of b.
+// Negating "a.end < b.start OR b.end < a.start" gives exactly the form above.
+// Enumerating the four overlap arrangements instead is where people slip.
+func IntervalsOverlap(a, b []int) bool {
+	return a[0] <= b[1] && b[0] <= a[1]
+}
+
+// IsIntervalCovered reports whether `covered` sits entirely inside `covering`.
+// O(1). JS: isIntervalCovered.
+//
+// Note this is CONTAINMENT, strictly stronger than IntervalsOverlap above:
+// both endpoints must be inside, not merely one point in common.
+func IsIntervalCovered(covered, covering []int) bool {
+	return covering[0] <= covered[0] && covered[1] <= covering[1]
+}
+
+// SortIntervalsByStart returns a copy sorted by start. JS: sortIntervalsByStart.
+//
+// GO NOTE — ⚠️ THE JS TWIN MUTATES, THIS ONE DOES NOT. JavaScript's
+// Array.prototype.sort sorts IN PLACE and returns the same array, so the JS
+// `sortIntervalsByStart` reorders the caller's data as a side effect. Go's
+// slices.SortFunc also sorts in place, so the equivalent-looking code would
+// have the same side effect — which is why this returns a sortedCopy instead.
+// See sortedCopy's own note about copy() on a [][]int being shallow.
+func SortIntervalsByStart(intervals [][]int) [][]int {
+	return sortedCopy(intervals, 0)
+}
+
+// SortIntervalsByEnd returns a copy sorted by end. JS: sortIntervalsByEnd.
+//
+// Which of these two you reach for IS the problem, per the package header:
+// sort by start to build a combined range, by end to keep as many as possible.
+func SortIntervalsByEnd(intervals [][]int) [][]int {
+	return sortedCopy(intervals, 1)
+}
+
+// FindMinArrowShots is LC452: the fewest arrows to burst every balloon, where
+// one arrow at position x bursts any balloon whose range contains x.
+// O(n log n) time. JS: findMinArrowShots.
+//
+// SORT BY END — this is the "keep as many as possible" family, the same greedy
+// as EraseOverlapIntervals above. Shoot at the EARLIEST end among the
+// remaining balloons: that arrow bursts every balloon that starts before it,
+// and no other single position can do better. Any balloon starting after it
+// needs a new arrow.
+//
+// Note the comparison is `start > end` and not `>=`: the intervals are CLOSED,
+// so a balloon starting exactly where the arrow flew is still burst by it.
+// Using >= over-counts arrows on touching intervals.
+func FindMinArrowShots(points [][]int) int {
+	if len(points) == 0 {
+		return 0
+	}
+
+	sorted := sortedCopy(points, 1) // by END
+	arrows := 1
+	arrowAt := sorted[0][1]
+
+	for _, p := range sorted[1:] {
+		if p[0] > arrowAt { // starts strictly after the last arrow → need another
+			arrows++
+			arrowAt = p[1]
+		}
+	}
+	return arrows
+}
+
+// RemoveCoveredIntervals is LC1288: how many intervals remain after deleting
+// every interval covered by another. O(n log n) time. JS: removeCoveredIntervals.
+//
+// ⭐ THE TWO-KEY SORT IS THE WHOLE TRICK: sort by start ASCENDING, and on ties
+// by end DESCENDING. That tie-break puts the LONGEST interval first among
+// those sharing a start, so a shorter one with the same start is correctly
+// seen as covered. Sort ties the other way and [1,4] would be judged covered
+// by [1,2] — the classic wrong answer here.
+//
+// After that sort, start is non-decreasing, so an interval survives exactly
+// when its end EXCEEDS every end seen so far.
+//
+// GO NOTE — slices.SortFunc takes a three-way comparison returning a negative
+// number, zero, or a positive number, not a boolean "less" as sort.Slice does.
+// cmp.Compare produces it, and cmp.Or chains the keys: the first non-zero
+// result wins, which is the idiomatic way to express a multi-key sort.
+func RemoveCoveredIntervals(intervals [][]int) int {
+	if len(intervals) <= 1 {
+		return len(intervals)
+	}
+
+	sorted := make([][]int, len(intervals))
+	copy(sorted, intervals)
+	slices.SortFunc(sorted, func(a, b []int) int {
+		return cmp.Or(
+			cmp.Compare(a[0], b[0]), // start ascending
+			cmp.Compare(b[1], a[1]), // ...then end DESCENDING (note the swap)
+		)
+	})
+
+	count := 1
+	previousEnd := sorted[0][1]
+	for _, iv := range sorted[1:] {
+		if iv[1] > previousEnd { // reaches further than anything so far → survives
+			count++
+			previousEnd = iv[1]
+		}
+	}
+	return count
+}
+
+// EmployeeFreeTime is LC759: given each employee's sorted busy intervals,
+// return the intervals when EVERYONE is free. O(n log n) time.
+// JS: employeeFreeTime.
+//
+// THE REDUCTION, which is the point of the problem: "when is everyone free?"
+// is the complement of "when is anyone busy". So flatten every employee's
+// intervals into one pile, Merge them (a solved problem), and the answer is
+// the GAPS between consecutive merged blocks. Do not try to intersect the
+// free time of each employee pairwise — that is the trap, and it is both
+// harder and slower.
+//
+// Only gaps strictly greater than zero count, so intervals that merely touch
+// ([1,2] and [2,3]) produce no free time.
+func EmployeeFreeTime(schedule [][][]int) [][]int {
+	all := [][]int{}
+	for _, employee := range schedule {
+		all = append(all, employee...)
+	}
+	if len(all) == 0 {
+		return [][]int{}
+	}
+
+	merged := Merge(all) // reuse the solved problem
+
+	free := [][]int{}
+	for i := 1; i < len(merged); i++ {
+		gapStart, gapEnd := merged[i-1][1], merged[i][0]
+		if gapStart < gapEnd { // strictly positive gap only
+			free = append(free, []int{gapStart, gapEnd})
+		}
+	}
+	return free
+}

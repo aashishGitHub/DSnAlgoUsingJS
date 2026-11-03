@@ -19,34 +19,69 @@ One package per pattern. Package doc comments carry the pattern summary
 | Tier | Packages |
 |---|---|
 | 1 — linear scans | `hashmap` `prefixsum` `twopointers` `slidingwindow` |
-| 2 — exploit order | `binarysearch` `stack` `linkedlist` `intervals` `cyclicsort` |
+| 2 — exploit order | `binarysearch` `stack` `linkedlist` `fastslowpointers` `intervals` `cyclicsort` |
 | 3 — structures | `heaptopk` `trees` `trie` `design` |
-| 4 — graphs | `graphs` `toposort` `unionfind` `shortestpath` |
+| 4 — graphs | `graphs` `islandsmatrix` `toposort` `unionfind` `shortestpath` |
 | 5 — choice under constraint | `backtracking` `dp` `greedy` `mathbits` `matrix` |
+| 6 — arrays & strings | `arrays` `strs` |
 
 ## Verify
 
 ```bash
 cd Go
-go test ./...              # 22 packages
+go test ./...              # 26 packages
 go vet ./... && gofmt -l . # both silent
 ```
 
-**Current state:** 22 packages, 193 solution functions, 205 test functions, all
+**Current state:** 26 packages, 267 solution functions, 337 test functions, all
 passing; `go vet` and `gofmt` clean.
 
-## JS ↔ Go parity
+## JS ↔ Go parity — ✅ complete
 
-The two trees are being brought to the same problem set, pattern by pattern.
-The teaching narrative (recipe questions, visualisations, the brute-force →
-memoise → tabulate → roll ladder) lives on the **JS** side; the Go side carries
-only what Go does differently, marked `GO NOTE` in the doc comment.
+Both trees now implement **the same problem set**, verified function by
+function. The division of labour is deliberate:
 
-| Pattern | Parity | Notes |
-|---|---|---|
-| `dp` | ✅ complete | 31 problems both sides. LC5 lives in JS under `Strings/longestPalindromicSubstring.ts` rather than being duplicated into the DP file. |
-| `trees` | ✅ complete | 22 problems both sides. JS's `Codec` class maps to Go's `Serialize`/`Deserialize`. |
-| all others | ⏳ pending | See the gap table in [../DSA_ProblemSolving_patterns/PROBLEM_INDEX.md](../DSA_ProblemSolving_patterns/PROBLEM_INDEX.md) |
+- **JS carries the teaching** — the recipe questions, visualisations, the
+  brute-force → memoise → tabulate → roll ladder, real-world framings.
+- **Go carries only what Go does differently**, marked `GO NOTE` in the doc
+  comment.
+
+Read the JS doc block for a problem first, then that problem's Go note.
+
+### Package shape
+
+Two packages were split out so the tree matches the JS folders:
+`fastslowpointers` (owns `ListNode`; `linkedlist` imports it via a type alias)
+and `islandsmatrix` (the grid problems, split from `graphs`). Two were added
+for the JS-only folders: `arrays` and `strs`.
+
+### The same problem under two names
+
+Neither tree is wrong; the names just grew separately. A raw name diff will
+flag these, so they are listed here rather than rediscovered:
+
+| Go | JavaScript |
+|---|---|
+| `Serialize` / `Deserialize` | `Codec` class |
+| `MaxSlidingWindow` | `maxOfAllSubarrays` |
+| `MaxSubarray` | `kadaneMaxSubarray` |
+| `MaxSumSubarrayK` | `maxSumSubarrayOfSizeK` |
+| `LongestSubstringKDistinct` | `longestSubstringWithKDistinct` |
+| `LongestSubarrayWithSumAtMostK` | `longestSubarrayWithSumLessThanK` |
+| `OrangesRotting` | `minTimeToInfectAll` |
+| `SolveSurroundedRegions` | `solve` |
+| `DetectCycleStart` | `detectCycle` |
+| `IsPalindromeList` | `isPalindrome` (FastSlowPointers) |
+| `Rotate` | `rotateMatrix90` |
+| `SubarraySumEqualsK` | `subarraySum` |
+| `RobCircular` | `rob2` |
+| `SearchRotated` | `search` |
+| `HasCycleInMatrix` | `hasCycle` (exported as `hasCycleInGrid`) |
+
+A handful of problems also live in a different pattern folder on each side
+(`isHappy` is under JS `HashMap/` but Go `mathbits`; `partitionLabels` is under
+JS `MergeIntervals/` but Go `greedy`). Those are cross-referenced in the doc
+comments rather than duplicated.
 
 ## Conventions
 
