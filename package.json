@@ -1,0 +1,25 @@
+{
+  "name": "dsnalgousingjs",
+  "version": "1.0.0",
+  "description": "📚 Data Structures and Algorithms in JavaScript\r A comprehensive collection of Data Structures and Algorithms implementations and problem-solving solutions written in JavaScript. This repository serves as a complete learning resource for coding interviews, competitive programming, and mastering fundamental computer science concepts.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aashishGitHub/DSnAlgoUsingJS.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/aashishGitHub/DSnAlgoUsingJS/issues"
+  },
+  "homepage": "https://github.com/aashishGitHub/DSnAlgoUsingJS#readme",
+  "devDependencies": {
+    "ts-node": "^10.9.2",
+    "typescript": "^7.0.2"
+  }
+}
