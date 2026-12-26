@@ -1,68 +1,106 @@
 /**
- * ============================================================================
  * BACKTRACKING PATTERNS
- * ============================================================================
  *
- * PATTERN:
- * - **Systematic exhaustive search as a recursion tree.** At every level:
- *   CHOOSE a candidate → EXPLORE deeper → UN-CHOOSE (restore state). The
- *   un-choose step is what lets one shared `path` array walk the entire tree.
+ * WHEN TO USE
+ * Look for "return all ways to pick, order, split or place things".
+ * Also consider it for "does ANY path work?" when one bad turn can
+ * lead to a dead end and you need to try a different turn.
  *
- * THE BRUTE-FORCE → OPTIMIZED STORY:
- * - You cannot write the brute force as nested loops when the nesting DEPTH is
- *   variable (subsets of n items would need n nested loops). Recursion IS the
- *   variable-depth loop — so here the "brute force" and the pattern coincide.
- * - The optimization is therefore never asymptotic; it is PRUNING: detect that
- *   a branch cannot succeed as high up the tree as possible and return early.
- *   Sorting the input first often converts a `continue` into a `break`
- *   (everything after an overshoot also overshoots) — see combinationSum.
+ * HOW TO BUILD THE PATTERN
+ * Suppose nums = [1, 2, 3]. How would you list all pairs?
+ *   for (let i = 0; i < nums.length; i++)
+ *     for (let j = i + 1; j < nums.length; j++)
+ *       // save [nums[i], nums[j]]
  *
- * RECOGNITION CUES:
- * - "ALL subsets / permutations / combinations / ways to place / paths."
- * - "Generate every valid X" where validity depends on choices so far.
+ * For triples, add a loop starting at j + 1. What if the question asks
+ * for EVERY size, from zero to nums.length? Each extra loop does the
+ * same job: choose the next item. Put that loop in a function and let
+ * it call itself once per pick. This is recursion.
  *
- * REAL-WORLD ANALOGIES:
- * - Configuration search: every valid feature-flag combination.
- * - Test-case generation: all input shapes satisfying constraints.
- * - Scheduling/placement: assign tasks/queens/seats subject to conflicts.
+ * WHAT ONE CALL DOES
+ *   path   = choices made so far, shared by the calls
+ *   result = answers we saved
+ *   start  = first index this call may try
+ *   i      = index this call is trying right now
  *
- * COMPLEXITY (inherent — the OUTPUT is exponential):
- *   subsets: O(n · 2ⁿ) | permutations: O(n · n!) | combinationSum: O(k · 2ᵗᵃʳᵍᵉᵗ)-ish
- *   palindromePartition: O(n · 2ⁿ) | solveNQueens: O(n!)
- *   Space: O(depth) recursion + the output itself.
+ *   path.push(nums[i])   CHOOSE     Add the current number.
+ *   backtrack(i + 1)     EXPLORE    Pause this loop. Try later numbers.
+ *   path.pop()           UNDO       Resume here. Remove our number.
+ *                                   The loop then advances i.
  *
- * THE TWO CLASSIC BUGS (memorize):
- *   1. `result.push(path)` pushes a REFERENCE that later mutates — always
- *      push a copy: `result.push([...path])`.
- *   2. Forgetting `path.pop()` (un-choose) corrupts every sibling branch.
- * ============================================================================
+ * Each call has its own start and i. All calls see the same path.
+ * Undoing a choice before trying another is what makes this backtracking.
+ *
+ * WHEN DO WE STOP?
+ * A base case tells a call when it's done. For permutations, save and
+ * return once everyone is in line. For subsets, save at every call,
+ * even if the loop is empty. An empty loop ends that call naturally.
+ *
+ * WHEN CAN WE SKIP WORK?
+ * Pruning means skipping choices we know cannot work. If we still
+ * owe 1 and the cheapest coin costs 2, trying more coins can't help.
+ * We still have to produce every answer the question asks for.
+ *
+ * Space estimates below exclude the returned answers.
  */
 
 /**
- * ----------------------------------------------------------------------------
- * 1. SUBSETS (LeetCode 78) — the template every other problem dials
- * ----------------------------------------------------------------------------
- * Every node of the recursion tree IS a subset (record on entry). The `start`
- * index enforces "each element used at most once, no reordering" — which is
- * exactly what makes these subsets rather than permutations.
+ * 1. Subsets (LeetCode 78)
+ *
+ * PROBLEM STATEMENT
+ * Given distinct numbers, return every possible group (subset).
+ * Include the empty group. The order inside a group doesn't matter.
+ *
+ * WHEN TO USE
+ * Use this when any number of items can be chosen once each.
+ *
+ * APPROACH 1 - BRUTE FORCE
+ * Try every order of every group, then remove repeats.
+ *
+ * Why it's slow
+ * [1, 2] and [2, 1] describe the same group.
+ *
+ * APPROACH 2 - BACKTRACKING (implemented below)
+ * Only move forward. Each group has exactly one order by input index.
+ *
+ * DRY RUN
+ * Imagine choosing pizza toppings. You can take none, some, or all.
+ * Each number stands for a different topping. Every choice counts.
+ *
+ *     []             save the empty choice first
+ *     |-- [1]        take 1
+ *     |   +-- [1, 2] add 2, then undo both picks one at a time
+ *     +-- [2]        take just 2
+ *
+ * After picking 2, we only look to its right. Going back for 1 would
+ * give [2, 1], the same toppings as [1, 2].
+ *
+ * backtrack(0) saves [].
+ *   i=0: push 1, call backtrack(1). Save [1].
+ *     i=1: push 2, call backtrack(2). Save [1, 2].
+ *          start=2 equals the length. No loop runs. Return.
+ *     Pop 2. Now path=[1]. The loop ends. Return.
+ *   Pop 1. Now path=[]. The original loop advances to i=1.
+ *   i=1: push 2, call backtrack(2). Save [2]. Return and pop 2.
+ *
+ * COMPLEXITY
+ * O(n * 2^n) time for n items, each either in or out. O(n) space.
  *
  * @example
- * subsets([1, 2, 3]);
- * // [[], [1], [1,2], [1,2,3], [1,3], [2], [2,3], [3]]
- *
- * Time: O(n · 2ⁿ) — 2ⁿ subsets, O(n) to copy each. Space: O(n) recursion depth.
+ * subsets([1, 2]); // [[], [1], [1, 2], [2]]
+ * subsets([]);     // [[]] (one way to choose nothing)
  */
 export function subsets(nums: number[]): number[][] {
   const result: number[][] = [];
   const path: number[] = [];
 
   function backtrack(start: number): void {
-    result.push([...path]); // record the current node's state (copy!)
+    result.push([...path]); // Save a copy.
 
     for (let i = start; i < nums.length; i++) {
-      path.push(nums[i]);   // choose
-      backtrack(i + 1);     // explore — i+1: never reuse or go backwards
-      path.pop();           // un-choose
+      path.push(nums[i]); // Try this number.
+      backtrack(i + 1); // Only look to its right.
+      path.pop(); // Remove it before the next try.
     }
   }
 
@@ -71,17 +109,44 @@ export function subsets(nums: number[]): number[][] {
 }
 
 /**
- * ----------------------------------------------------------------------------
- * 2. PERMUTATIONS (LeetCode 46) — dial: loop from 0 + a `used` marker
- * ----------------------------------------------------------------------------
- * Order now matters, so every level may pick ANY unused element (loop from 0,
- * not `start`) and we track what the current path already consumed.
+ * 2. Permutations (LeetCode 46)
+ *
+ * PROBLEM STATEMENT
+ * Given distinct numbers, return every ordering (permutation) using
+ * each number exactly once.
+ *
+ * WHEN TO USE
+ * Use this when changing the order changes the answer.
+ *
+ * APPROACH 1 - BRUTE FORCE
+ * Fill each position with any number, then reject repeated picks.
+ *
+ * Why it's slow
+ * After picking 1, every line starting with [1, 1] is invalid.
+ *
+ * APPROACH 2 - BACKTRACKING (implemented below)
+ * Loop from 0 each time so earlier numbers can come later. Skip i
+ * if used[i] is true. Save only when path.length equals nums.length.
+ *
+ * DRY RUN
+ * Line up everyone for a photo. Each person has a different number.
+ * Everyone must be in the line, and swapping places changes the photo.
+ *
+ *     [] -> [1] -> [1, 2]  save
+ *        -> [2] -> [2, 1]  save
+ *
+ * After trying 1 first, we remove it and mark it available again.
+ * That lets us put 1 second when we start with 2.
+ *
+ * Pick 1: used=[true,false]. Skip 1, pick 2, save [1,2].
+ * Undo 2 and then 1: used=[false,false]. Now try 2 first.
+ *
+ * COMPLEXITY
+ * O(n * n!) time for n items. There are n! orders (3! = 6).
+ * O(n) space for path, used and the calls.
  *
  * @example
- * permute([1, 2, 3]);
- * // [[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]]
- *
- * Time: O(n · n!). Space: O(n) for path + used.
+ * permute([1, 2]); // [[1, 2], [2, 1]]
  */
 export function permute(nums: number[]): number[][] {
   const result: number[][] = [];
@@ -90,17 +155,17 @@ export function permute(nums: number[]): number[][] {
 
   function backtrack(): void {
     if (path.length === nums.length) {
-      result.push([...path]); // a leaf = one complete permutation
+      result.push([...path]); // Everyone is in line.
       return;
     }
 
     for (let i = 0; i < nums.length; i++) {
-      if (used[i]) continue;  // prune: already in the current path
+      if (used[i]) continue; // Already in line.
 
-      used[i] = true;         // choose
+      used[i] = true; // Mark this person as taken.
       path.push(nums[i]);
-      backtrack();            // explore
-      path.pop();             // un-choose — BOTH markers must be restored
+      backtrack(); // Fill the next position.
+      path.pop(); // Remove the last person.
       used[i] = false;
     }
   }
@@ -110,19 +175,51 @@ export function permute(nums: number[]): number[][] {
 }
 
 /**
- * ----------------------------------------------------------------------------
- * 3. COMBINATION SUM (LeetCode 39) — dial: reuse allowed + sorted-break pruning
- * ----------------------------------------------------------------------------
- * Unlimited reuse of each candidate → recurse with `i` (NOT `i + 1`).
- * The pruning upgrade: sort first, so the first candidate that overshoots the
- * remaining target lets us `break` the whole level (every later candidate is
- * larger) instead of `continue`-ing through it.
+ * 3. Combination Sum (LeetCode 39)
+ *
+ * PROBLEM STATEMENT
+ * Given distinct positive numbers and a target, return all unique
+ * groups that sum to the target. Each number can be used repeatedly.
+ *
+ * WHEN TO USE
+ * Use this when the same choice can help again and order doesn't matter.
+ *
+ * APPROACH 1 - BRUTE FORCE
+ * Try every coin at every step until the sum reaches or exceeds the bill.
+ *
+ * Why it's slow
+ * We try the same coins in different orders and go over budget.
+ *
+ * APPROACH 2 - BACKTRACKING (implemented below)
+ * remaining is the amount still owed. Pass i to allow another copy.
+ * Sort first. If a coin is too large, every later coin is too large
+ * too, so break. Save only when remaining reaches zero.
+ *
+ * DRY RUN
+ * Which coins can pay the exact bill? Each coin value is a distinct
+ * positive number. You have unlimited coins of each value.
+ *
+ *     Bill of 5       Amount left
+ *     take 2          3
+ *       take 2        1  too small for any coin, so undo the last 2
+ *       take 3        0  save [2, 3]
+ *     start with 3    2  only 3 or larger allowed, so stop
+ *
+ * We keep coin values in increasing or equal order to avoid saving
+ * [3, 2] after we already saved [2, 3].
+ *
+ * With [2, 3] and target 5, the calls start at (start, remaining)
+ * = (0, 5) -> (0, 3) -> (0, 1). Return to (0, 3), then try (1, 0).
+ *
+ * COMPLEXITY
+ * For n coins and depth d = floor(target / smallest coin), sorting
+ * takes O(n log n). Search can grow exponentially. A loose upper bound
+ * is O((n + d) * (n + 1)^d). Space is O(n + d).
  *
  * @example
- * combinationSum([2, 3, 6, 7], 7);
- * // [[2,2,3],[7]]
- *
- * Time: exponential in target/min(candidate); pruning is what keeps it usable.
+ * combinationSum([2, 3], 5); // [[2, 3]]
+ * combinationSum([2, 3], 6); // [[2, 2, 2], [3, 3]]
+ * combinationSum([2], 3);    // []
  */
 export function combinationSum(candidates: number[], target: number): number[][] {
   const result: number[][] = [];
@@ -131,16 +228,16 @@ export function combinationSum(candidates: number[], target: number): number[][]
 
   function backtrack(start: number, remaining: number): void {
     if (remaining === 0) {
-      result.push([...path]); // exact hit — one valid combination
+      result.push([...path]); // Nothing left to pay.
       return;
     }
 
     for (let i = start; i < sorted.length; i++) {
-      if (sorted[i] > remaining) break; // PRUNE the level: sorted ⇒ all later overshoot too
+      if (sorted[i] > remaining) break; // Later coins are too large too.
 
-      path.push(sorted[i]);             // choose
-      backtrack(i, remaining - sorted[i]); // explore — `i` again: reuse allowed
-      path.pop();                       // un-choose
+      path.push(sorted[i]); // Take one coin.
+      backtrack(i, remaining - sorted[i]); // Start at i to allow reuse.
+      path.pop(); // Put the coin back.
     }
   }
 
@@ -149,19 +246,47 @@ export function combinationSum(candidates: number[], target: number): number[][]
 }
 
 /**
- * ----------------------------------------------------------------------------
- * 4. LETTER COMBINATIONS OF A PHONE NUMBER (LeetCode 17) — cartesian product
- * ----------------------------------------------------------------------------
- * One recursion level per digit; the "candidates" at each level come from a
- * lookup table instead of the input array. The same choose/explore/un-choose
- * shape — shown here with string concatenation (strings are immutable, so
- * passing `path + letter` down IS the copy; no explicit pop needed).
+ * 4. Letter Combinations of a Phone Number (LeetCode 17)
+ *
+ * PROBLEM STATEMENT
+ * Given a string of digits from 2 to 9, return all strings formed
+ * by picking one keypad letter per digit. Empty input returns [].
+ *
+ * WHEN TO USE
+ * Use this when each position has its own list of allowed choices.
+ *
+ * APPROACH 1 - BRUTE FORCE
+ * Generate all lowercase strings of the required length, then check them.
+ *
+ * Why it's slow
+ * For "23", every string starting with "z" is already impossible.
+ *
+ * APPROACH 2 - BACKTRACKING (implemented below)
+ * index tells us which digit to read. Loop over its letters only.
+ * Save when index reaches the number of digits.
+ *
+ * DRY RUN
+ * On a phone keypad, 2 has abc and 3 has def. Pick one letter per
+ * digit, in order. The result doesn't have to be a real word.
+ *
+ *     2       3
+ *     a  ->   ad, ae, af
+ *     b  ->   bd, be, bf
+ *     c  ->   cd, ce, cf
+ *
+ * Why no pop()? Adding "d" to "a" creates a new string "ad".
+ * The caller still has "a" ready to try "e".
+ *
+ * index=0: pick "a". At index=1 pick "d". At index=2 save "ad".
+ * Return to index=1 with "a" and try "e" next.
+ *
+ * COMPLEXITY
+ * For n digits, at most 4 choices per digit give O(n * 4^n) time
+ * and O(n) nested calls.
  *
  * @example
- * letterCombinations("23");
- * // ["ad","ae","af","bd","be","bf","cd","ce","cf"]
- *
- * Time: O(n · 4ⁿ) — up to 4 letters per digit. Space: O(n) recursion.
+ * letterCombinations("23"); // ["ad","ae","af","bd","be","bf","cd","ce","cf"]
+ * letterCombinations("");   // []
  */
 export function letterCombinations(digits: string): string[] {
   if (digits.length === 0) return [];
@@ -175,11 +300,11 @@ export function letterCombinations(digits: string): string[] {
 
   function backtrack(index: number, path: string): void {
     if (index === digits.length) {
-      result.push(path); // complete combination (immutable string = free copy)
+      result.push(path); // One letter per digit.
       return;
     }
     for (const letter of keypad[digits[index]]) {
-      backtrack(index + 1, path + letter); // choose+explore; unwinding un-chooses
+      backtrack(index + 1, path + letter); // Move to the next digit.
     }
   }
 
@@ -188,17 +313,46 @@ export function letterCombinations(digits: string): string[] {
 }
 
 /**
- * ----------------------------------------------------------------------------
- * 5. SUBSETS II — WITH DUPLICATE INPUT (LeetCode 90) — dial: sort + same-depth skip
- * ----------------------------------------------------------------------------
- * With duplicates in the input, two equal elements chosen at the SAME tree
- * depth produce identical subtrees. Sort, then skip `nums[i] === nums[i-1]`
- * when `i > start` — "the first copy at each depth may be used; later copies
- * at the same depth are redundant."
+ * 5. Subsets II (LeetCode 90)
+ *
+ * PROBLEM STATEMENT
+ * Given numbers that may repeat, return each distinct subset once.
+ * You can use a value as many times as it occurs in the input.
+ *
+ * WHEN TO USE
+ * Use this when identical input items can lead to duplicate answers.
+ *
+ * APPROACH 1 - BRUTE FORCE
+ * Run ordinary subsets and remove duplicate groups at the end.
+ *
+ * Why it's slow
+ * Picking either 2 first generates [2] twice.
+ *
+ * APPROACH 2 - BACKTRACKING (implemented below)
+ * Sort and skip equal alternatives in the same loop. Move to i + 1
+ * after each pick so each physical coin is used at most once.
+ *
+ * DRY RUN
+ * Suppose you have two identical coins worth 2 each. You can take
+ * both, but taking either one alone gives the same answer.
+ *
+ *     [] -> first 2  -> [2] -> second 2 -> [2, 2]  keep both
+ *        -> second 2 -> [2]                       already saved
+ *
+ * Sorting puts equal values together. In each loop, try the first
+ * available 2 and skip any more 2s. In the next call, the second 2
+ * can be the first available one. That's why we check i > start.
+ *
+ * For [2,2], start=0 and i=1 means skip the second 2.
+ * Inside [2], start=1 and i=1 means take it. This gives [2,2].
+ *
+ * COMPLEXITY
+ * For n items, O(n * 2^n) worst-case time when all differ.
+ * O(n) space for the sorted copy, path and calls.
  *
  * @example
- * subsetsWithDup([1, 2, 2]);
- * // [[], [1], [1,2], [1,2,2], [2], [2,2]]   — no duplicate [1,2] / [2]
+ * subsetsWithDup([2, 2]);    // [[], [2], [2, 2]]
+ * subsetsWithDup([2, 1, 2]); // [[], [1], [1,2], [1,2,2], [2], [2,2]]
  */
 export function subsetsWithDup(nums: number[]): number[][] {
   const result: number[][] = [];
@@ -209,7 +363,7 @@ export function subsetsWithDup(nums: number[]): number[][] {
     result.push([...path]);
 
     for (let i = start; i < sorted.length; i++) {
-      if (i > start && sorted[i] === sorted[i - 1]) continue; // skip dup at same depth
+      if (i > start && sorted[i] === sorted[i - 1]) continue; // Already tried this value here.
 
       path.push(sorted[i]);
       backtrack(i + 1);
@@ -222,42 +376,46 @@ export function subsetsWithDup(nums: number[]): number[][] {
 }
 
 /**
- * ----------------------------------------------------------------------------
- * WORD SEARCH (LeetCode 79) — backtracking on a GRID
- * ----------------------------------------------------------------------------
- * PROBLEM: can `word` be spelled by walking 4-directionally through adjacent
- * cells, without reusing a cell within the same path?
+ * 6. Word Search (LeetCode 79)
  *
- * WHAT CHANGES vs. the array problems above: the "choices" at each step are the
- * four neighbours rather than the remaining array slots, and the constraint is
- * spatial — a cell already used ON THE CURRENT PATH is off limits.
+ * PROBLEM STATEMENT
+ * Given a grid of letters and a word, return true if a walk spells
+ * the word. Each step must reach a neighboring cell without reuse.
  *
- * THE UN-CHOOSE STEP IS THE WHOLE PROBLEM. A cell must be blocked while the
- * current path uses it and released the moment that path unwinds, because a
- * DIFFERENT path may legitimately need it. Marking cells permanently (a plain
- * visited set that is never cleared) is the classic wrong answer: it passes the
- * first sample and fails as soon as two candidate paths overlap.
+ * WHEN TO USE
+ * Use this when the next move depends on which squares you already used.
  *
- * THE O(1)-SPACE TRICK: instead of a separate visited grid, overwrite the cell
- * with a sentinel ("#") on the way in and restore the original character on the
- * way out. The board itself carries the path state, and it is left exactly as
- * it was found.
+ * APPROACH 1 - BRUTE FORCE
+ * Try all walks of the word's length and compare the letters at the end.
  *
- * DRY-RUN on board [["A","B","C","E"],["S","F","C","S"],["A","D","E","E"]],
- * word "ABCCED":
- *   (0,0)A ✓ mark → (0,1)B ✓ → (0,2)C ✓ → (1,2)C ✓ → (2,2)E ✓ → (2,1)D ✓
- *   index reaches word.length → true, unwinding restores every cell.
- * Counter-example "ABCB": A ✓ B ✓ C ✓ then needs B — the only B is (0,1),
- *   already "#" on this path → all four directions fail → backtrack → false.
+ * Why it's slow
+ * A wrong second letter makes every longer walk along that route useless.
+ *
+ * APPROACH 2 - BACKTRACKING (implemented below)
+ * index is the next letter required. Reject a mismatch immediately.
+ * Once index reaches word.length, return true. The
+ *
+ * DRY RUN
+ * Can you spell the word by moving up, down, left or right?
+ * Start anywhere. Each square can be used once per attempt.
+ *
+ *     A -- B -- C    For "ABC", try going down from A first.
+ *     |              That B has no C next to it. Go back to A.
+ *     B    X    X    Now go right twice to spell ABC.
+ *
+ * We temporarily replace a letter with "#" so we can't step on it
+ * again. Restore it before returning, even when we found the word.
+ *
+ *
+ *
+ * COMPLEXITY
+ * checks then
+ * stop trying directions because one successful walk is enough.
  *
  * @example
- * const board = [["A","B","C","E"],["S","F","C","S"],["A","D","E","E"]];
- * exist(board, "ABCCED"); // true
- * exist(board, "SEE");    // true
- * exist(board, "ABCB");   // false — the B cannot be reused
- *
- * Time:  O(R · C · 4^L) — every cell as a start, four directions per step.
- * Space: O(L) recursion depth; O(1) auxiliary thanks to in-place marking.
+ * const board = [["A","B","C"], ["B","X","X"]];
+ * exist(board, "ABC"); // true
+ * exist(board, "ABA"); // false (we'd need to revisit the only A)
  */
 export function exist(board: string[][], word: string): boolean {
   if (board.length === 0 || board[0].length === 0 || word.length === 0) {
@@ -268,12 +426,12 @@ export function exist(board: string[][], word: string): boolean {
   const cols = board[0].length;
 
   function search(row: number, col: number, index: number): boolean {
-    // Every character matched — done, regardless of where we are.
+    // All letters matched.
     if (index === word.length) return true;
     if (row < 0 || row >= rows || col < 0 || col >= cols) return false;
-    if (board[row][col] !== word[index]) return false; // includes the "#" case
+    if (board[row][col] !== word[index]) return false; // Wrong letter or already used.
 
-    // CHOOSE: block this cell for the duration of the current path only.
+    // Block this square for now.
     const original = board[row][col];
     board[row][col] = "#";
 
@@ -283,7 +441,7 @@ export function exist(board: string[][], word: string): boolean {
       search(row, col + 1, index + 1) ||
       search(row, col - 1, index + 1);
 
-    // UN-CHOOSE: release the cell so other paths may use it.
+    // Restore it for other attempts.
     board[row][col] = original;
 
     return found;
@@ -299,84 +457,54 @@ export function exist(board: string[][], word: string): boolean {
 }
 
 /**
- * ============================================================================
- * INTERVIEW NOTES (quick revision)
- * ============================================================================
- * 1. One template, four dials:
- *      subsets        → `start = i + 1`, record every node
- *      permutations   → loop from 0 + `used[]`, record at leaves
- *      reuse allowed  → recurse with `i` (combinationSum)
- *      dup input      → sort + skip equal siblings at the same depth
- * 2. State the output-size complexity up front (2ⁿ / n!) — interviewers want
- *    to hear you know the exponential cost is inherent, then discuss pruning.
- * 3. Pruning talking points: sort-then-break beats continue; feasibility
- *    checks (remaining < 0) belong BEFORE the recursive call, not inside it.
- * 4. Grid backtracking (Word Search, above) differs from the array problems in
- *    one way that matters: the un-choose step must RELEASE the cell, because a
- *    different path may need it. Marking cells permanently is the classic bug.
- *    The in-place sentinel ("#" then restore) avoids a separate visited grid.
- * 5. Follow-ups this template still unlocks: N-Queens (choose = column per row,
- *    prune = attacked squares), Palindrome Partitioning (choose = next cut
- *    point), Sudoku Solver (choose = digit per empty cell). See also
- *    ../Trie/triePatterns.ts → `findWords` (LC212), which is this same grid
- *    walk driven by a trie so that ALL words are searched in one pass.
- */
-
-/**
- * ----------------------------------------------------------------------------
- * 7. PALINDROME PARTITIONING (LeetCode 131) — PRUNING IS THE WHOLE PROBLEM
- * ----------------------------------------------------------------------------
- * PROBLEM: split `s` into pieces such that EVERY piece is a palindrome, and
- * return all such splits.
+ * 7. Palindrome Partitioning (LeetCode 131)
  *
- * THE SHAPE: this is `combinationSum` with strings. At each position you choose
- * how long the next piece is, then recurse from the end of that piece. The
- * choice is "where does the current piece stop?", and the candidates are every
- * remaining end position.
+ * PROBLEM STATEMENT
+ * Given a string, return every way to split it into consecutive
+ * pieces that each read the same forwards and backwards (palindromes).
  *
- * ⭐ WHERE THE WORK IS SAVED — and this is the reason to study this problem:
- * without the palindrome check you would enumerate all 2^(n-1) ways to cut a
- * string. The check `isPalindrome(start, end)` PRUNES a whole subtree the
- * instant a prefix is invalid, because if s[start..end] is not a palindrome,
- * no split beginning with that piece can ever be valid. As the file header
- * says: backtracking is never optimised asymptotically, only pruned — and
- * pruning as HIGH in the tree as possible is the entire craft.
+ * WHEN TO USE
+ * Use this when you must choose where to cut and each piece has a rule.
  *
- * WHY CHECK PALINDROMES WITH TWO POINTERS RATHER THAN reverse()===: comparing
- * against a reversed copy allocates a new string per check. The two-pointer
- * walk allocates nothing and bails at the first mismatch, which on a random
- * string is almost immediately.
+ * APPROACH 1 - BRUTE FORCE
+ * Try every set of cuts, then check all the pieces.
  *
- * DRY-RUN on "aab":
- *   start=0: piece "a"   ✓ palindrome → recurse from 1
- *              start=1: piece "a"  ✓ → recurse from 2
- *                         start=2: piece "b" ✓ → start===len → record [a,a,b]
- *              start=1: piece "ab" ✗ → PRUNED, never explored further
- *   start=0: piece "aa"  ✓ → recurse from 2
- *              start=2: piece "b"  ✓ → record [aa,b]
- *   start=0: piece "aab" ✗ → PRUNED
- *   → [["a","a","b"], ["aa","b"]]  ✓
+ * Why it's slow
+ * Once we commit to an invalid piece, later cuts cannot repair it.
  *
- * ⚠️ THE TWO CLASSIC BUGS from the file header apply here verbatim: push
- * `[...path]` not `path`, and pop after recursing.
+ * APPROACH 2 - BACKTRACKING (implemented below)
+ * start is the first unused character. Try each end, checking from
+ * both ends inward. For a valid piece continue at end + 1. Save when
+ * start reaches s.length.
+ *
+ * DRY RUN
+ * Where can you cut a string so each piece reads the same forwards
+ * and backwards? Keep the letters in order and use every letter.
+ *
+ *     a | a | b    yes, single letters always work
+ *     a | ab       no, "ab" backwards is "ba"
+ *     aa | b       yes, "aa" reads the same both ways
+ *     aab          no, the first and last letters differ
+ *
+ * Try a longer piece even if a shorter one fails. For example,
+ * "ab" fails, but extending it to "aba" works.
+ *
+ * For "aab", choosing "a" moves start to 1. Try "a" then "b".
+ * Back at 1, skip "ab". Back at 0, try "aa" then "b".
+ *
+ * COMPLEXITY
+ * For n letters, O(n * 2^n) worst-case time when every cut works.
+ * O(n) space for the current pieces and calls.
  *
  * @example
- * palindromePartition("aab");  // [["a","a","b"], ["aa","b"]]
- * palindromePartition("a");    // [["a"]]
- * palindromePartition("");     // [[]] — one way to split nothing
- *
- * Time:  O(n · 2ⁿ) worst case (a string like "aaaa" prunes nothing, and every
- *        one of the 2^(n-1) cuts is valid). Space: O(n) recursion + output.
- *
- * 🔗 The DP cousin is Palindrome Partitioning II (LC132), which asks only for
- * the MINIMUM number of cuts — when a problem wants a count or a best rather
- * than every arrangement, stop backtracking and reach for DP.
+ * palindromePartition("aab"); // [["a","a","b"], ["aa","b"]]
+ * palindromePartition("");    // [[]] (one split with no pieces)
  */
 export function palindromePartition(s: string): string[][] {
     const result: string[][] = [];
     const path: string[] = [];
 
-    // Two-pointer check on the ORIGINAL string — no substring allocated.
+    // Compare the ends and move inward.
     function isPalindrome(left: number, right: number): boolean {
         while (left < right) {
             if (s[left] !== s[right]) return false;
@@ -387,20 +515,19 @@ export function palindromePartition(s: string): string[][] {
     }
 
     function backtrack(start: number): void {
-        // Consumed the whole string — every piece on the path was a palindrome.
+        // Every letter belongs to a valid piece.
         if (start === s.length) {
-            result.push([...path]); // COPY — pushing `path` would alias it
+            result.push([...path]); // Save a copy.
             return;
         }
 
         for (let end = start; end < s.length; end++) {
-            // PRUNE: if this piece is not a palindrome, no split starting with
-            // it can work, so skip the entire subtree below it.
+            // Try a longer piece if this one fails.
             if (!isPalindrome(start, end)) continue;
 
-            path.push(s.slice(start, end + 1)); // choose
-            backtrack(end + 1);                 // explore
-            path.pop();                         // un-choose
+            path.push(s.slice(start, end + 1)); // Include the letter at end.
+            backtrack(end + 1); // Start after this piece.
+            path.pop(); // Remove the last piece.
         }
     }
 
@@ -409,92 +536,92 @@ export function palindromePartition(s: string): string[][] {
 }
 
 /**
- * ----------------------------------------------------------------------------
- * 8. N-QUEENS (LeetCode 51) — CONSTRAINT SETS INSTEAD OF RE-SCANNING
- * ----------------------------------------------------------------------------
- * PROBLEM: place n queens on an n×n board so that none attack another (no two
- * share a row, column, or diagonal). Return every distinct board.
+ * 8. N-Queens (LeetCode 51)
  *
- * THE SHAPE: place one queen PER ROW, so the recursion depth is the row index
- * and the choice at each level is which column. That framing removes the row
- * constraint for free — you never place two queens in a row because you only
- * ever place one per level.
+ * PROBLEM STATEMENT
+ * Given n, return all ways to place n queens on an n by n board
+ * so no two share a row, column or diagonal.
  *
- * ⭐ THE IDEA WORTH STEALING — O(1) CONFLICT CHECKS VIA THREE SETS.
- * The naive check scans the board for attackers, O(n) per placement. Instead
- * notice that the two diagonals have closed-form identities:
+ * WHEN TO USE
+ * Use this when each placement rules out future positions.
  *
- *     every cell on a "\" diagonal has the SAME  (row - col)
- *     every cell on a "/" diagonal has the SAME  (row + col)
+ * APPROACH 1 - BRUTE FORCE
+ * Try every column in each row and check the finished board.
  *
- * So three Sets — columns, row-col, row+col — answer "is this square
- * attacked?" in O(1). Deriving those two identities on the spot is what the
- * problem is really testing; once you have them the backtracking is routine.
+ * Why it's slow
+ * Two queens attacking each other already make the whole board invalid.
  *
- *      row-col on a 4×4 board          row+col on a 4×4 board
- *        0  1  2  3                      0  1  2  3
- *      ┌──┬──┬──┬──┐                   ┌──┬──┬──┬──┐
- *   0  │ 0│-1│-2│-3│                0  │ 0│ 1│ 2│ 3│
- *   1  │ 1│ 0│-1│-2│                1  │ 1│ 2│ 3│ 4│
- *   2  │ 2│ 1│ 0│-1│                2  │ 2│ 3│ 4│ 5│
- *   3  │ 3│ 2│ 1│ 0│                3  │ 3│ 4│ 5│ 6│
- *      └──┴──┴──┴──┘                   └──┴──┴──┴──┘
- *      constant down-right              constant down-left
+ * APPROACH 2 - BACKTRACKING (implemented below)
+ * Place one queen per row. Check three sets before placing it.
+ * If row equals n, all queens are safe. Save a copy of the board.
  *
- * REASONING / STEPS:
- *   1. At row r, try every column c.
- *   2. Skip c if cols, diagonal (r-c) or antiDiagonal (r+c) is already taken.
- *   3. Otherwise mark all three, write the queen, recurse to row r+1.
- *   4. Un-choose: clear the three marks and the board square.
- *   5. When r === n every row is filled — snapshot the board as strings.
+ * DRY RUN
+ * Place one queen (Q) in each row. Two queens attack each other if
+ * they share a column or diagonal. A dot means an empty square.
+ *
+ *     .Q..    Put the first queen in column 1 (counting from 0).
+ *     xxx.    In the next row, x marks the squares she attacks.
+ *             Only column 3 is safe. Try it and move to the next row.
+ *
+ * How do we spot a diagonal? Start at (row 0, column 1).
+ *     Down-right to (1, 2) changes both numbers by 1.
+ *     Their difference stays the same: 0 - 1 = 1 - 2 = -1.
+ *     Down-left to (1, 0) increases the row and decreases the column.
+ *     Their sum stays the same: 0 + 1 = 1 + 0 = 1.
+ *
+ * We store these differences, sums and columns in sets. If a row has
+ * no safe square, go back and move the previous queen.
+ *
+ * For n=4, try columns 0 then 2 in the first two rows. Row 2
+ * has no safe column. Remove the queen in row 1 and try column 3.
+ *
+ * COMPLEXITY
+ * At most n! full column orders for n queens. Checking n columns
+ * per partial board gives an O(n * n!) search bound, plus O(n^2)
+ * per saved board. The working board takes O(n^2) space.
  *
  * @example
  * solveNQueens(4);
  * // [[".Q..", "...Q", "Q...", "..Q."],
  * //  ["..Q.", "Q...", "...Q", ".Q.."]]
  * solveNQueens(1); // [["Q"]]
- * solveNQueens(2); // []  — provably impossible
- * solveNQueens(3); // []  — also impossible
- *
- * Time:  O(n!) — row 0 has n choices, row 1 at most n-1, and so on; the
- *        constraint sets prune far below that in practice.
- * Space: O(n) for the sets and recursion, plus the output.
+ * solveNQueens(2); // []
+ * solveNQueens(3); // []
  */
 export function solveNQueens(n: number): string[][] {
     const result: string[][] = [];
 
-    // O(1) attack tests — see the identities above.
+    // Remember which lines are under attack.
     const cols = new Set<number>();
-    const diagonal = new Set<number>();     // row - col  ("\" direction)
-    const antiDiagonal = new Set<number>(); // row + col  ("/" direction)
+    const diagonal = new Set<number>(); // Down-right
+    const antiDiagonal = new Set<number>(); // Down-left
 
-    // The board as an array of char arrays, mutated in place and snapshotted.
+    // Start with an empty board.
     const board: string[][] = Array.from({ length: n }, () =>
         new Array<string>(n).fill('.')
     );
 
     function backtrack(row: number): void {
         if (row === n) {
-            // Snapshot: join each row into a string. This is the copy step —
-            // the board itself keeps being mutated by sibling branches.
+            // Save each row as a string before moving any queens.
             result.push(board.map((r) => r.join('')));
             return;
         }
 
         for (let col = 0; col < n; col++) {
             if (cols.has(col) || diagonal.has(row - col) || antiDiagonal.has(row + col)) {
-                continue; // this square is attacked — prune
+                continue; // A queen attacks this square.
             }
 
-            // choose
+            // Place a queen and mark the lines she attacks.
             cols.add(col);
             diagonal.add(row - col);
             antiDiagonal.add(row + col);
             board[row][col] = 'Q';
 
-            backtrack(row + 1); // explore
+            backtrack(row + 1); // Fill the next row.
 
-            // un-choose (all four pieces of state, or siblings see a ghost queen)
+            // Remove the queen and free all three lines.
             board[row][col] = '.';
             cols.delete(col);
             diagonal.delete(row - col);
@@ -505,3 +632,22 @@ export function solveNQueens(n: number): string[][] {
     backtrack(0);
     return result;
 }
+
+/**
+ * INTERVIEW NOTES - QUICK REVISION
+ *
+ * 1. What can I pick next?
+ *    Use i + 1 to move past a pick, i to reuse it, or used[] to
+ *    allow any order while keeping each item in the answer just once.
+ * 2. When do I save?
+ *    Subsets: every call. Permutations: all positions filled.
+ *    Combination Sum: remaining is zero. Word Search: return true
+ *    on the first complete match.
+ * 3. What can I skip?
+ *    Use continue for one bad choice. Use break only when every
+ *    remaining choice also fails, as with sorted positive coins.
+ * 4. What must I undo?
+ *    Restore everything changed for this attempt, including used[i],
+ *    grid letters or queen positions. Save [...path] before undoing.
+ *    Saving path itself would make all answers share one changing array.
+ */
