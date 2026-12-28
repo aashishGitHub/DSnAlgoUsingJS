@@ -135,11 +135,44 @@ export function subsets(nums: number[]): number[][] {
  *     [] -> [1] -> [1, 2]  save
  *        -> [2] -> [2, 1]  save
  *
- * After trying 1 first, we remove it and mark it available again.
- * That lets us put 1 second when we start with 2.
+ * WHY A used CHECK HERE BUT NOT IN SUBSETS?
+ * Subsets loops from start and recurses with i + 1, so it only moves
+ * forward and can never pick an item twice. Here [1, 2] and [2, 1] are
+ * different answers, so the loop restarts at 0 and may look back.
+ * That also means it could pick the same item again. used[i] blocks it.
  *
- * Pick 1: used=[true,false]. Skip 1, pick 2, save [1,2].
- * Undo 2 and then 1: used=[false,false]. Now try 2 first.
+ * Trace for [1, 2] (every loop starts at i=0). The return only ends
+ * the current call. Control goes back to the line after backtrack()
+ * in the caller, and that line is path.pop(). A call also ends when
+ * its for loop finishes, with the same effect.
+ *
+ *   A backtrack()  path=[]
+ *     i=0: push 1 -> [1]
+ *     B backtrack()  path=[1]
+ *       i=0: used, skip
+ *       i=1: push 2 -> [1, 2]
+ *       C backtrack()  length is 2
+ *         save [1, 2]                  (12)
+ *         return                       (C ends)
+ *       <- back in B: pop 2 -> [1], used[1]=false
+ *       loop ends                      (B ends)
+ *     <- back in A: pop 1 -> [], used[0]=false
+ *     i=1: push 2 -> [2]
+ *     D backtrack()  path=[2]
+ *       i=0: push 1 -> [2, 1]
+ *       E backtrack()  length is 2
+ *         save [2, 1]                  (21)
+ *         return                       (E ends)
+ *       <- back in D: pop 1 -> [2], used[0]=false
+ *       i=1: used, skip. Loop ends     (D ends)
+ *     <- back in A: pop 2 -> [], used[1]=false
+ *     loop ends                        (A ends)
+ *
+ * Looking back at 0 is what finds [2, 1]. A subsets-style start index
+ * would have skipped it. Without used, path=[1] at i=0 would pick 1
+ * again: [1, 1, 1, ...] and never stop.
+ *
+ * Each pop undoes the push made just before that call.
  *
  * COMPLEXITY
  * O(n * n!) time for n items. There are n! orders (3! = 6).
