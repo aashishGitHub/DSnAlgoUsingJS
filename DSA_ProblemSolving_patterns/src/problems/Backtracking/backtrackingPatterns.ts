@@ -244,6 +244,28 @@ export function permute(nums: number[]): number[][] {
  * With [2, 3] and target 5, the calls start at (start, remaining)
  * = (0, 5) -> (0, 3) -> (0, 1). Return to (0, 3), then try (1, 0).
  *
+ * Trace for [2, 3], target 5. A call ends on return, on break, or when
+ * its loop finishes. The caller then resumes at path.pop().
+ *
+ *   A backtrack(0, 5)  path=[]
+ *     i=0: coin 2 fits. push 2 -> [2]
+ *     B backtrack(0, 3)  path=[2]
+ *       i=0: coin 2 fits. push 2 -> [2, 2]
+ *       C backtrack(0, 1)
+ *         i=0: 2 > 1, break          (C ends)
+ *       <- back in B: pop 2 -> [2]
+ *       i=1: coin 3 fits. push 3 -> [2, 3]
+ *       D backtrack(1, 0)  remaining is 0
+ *         save [2, 3]
+ *         return                     (D ends)
+ *       <- back in B: pop 3 -> [2]. Loop ends (B ends)
+ *     <- back in A: pop 2 -> []
+ *     i=1: coin 3 fits. push 3 -> [3]
+ *     E backtrack(1, 2)
+ *       i=1: 3 > 2, break            (E ends)
+ *     <- back in A: pop 3 -> []. Loop ends (A ends)
+ *
+ *
  * COMPLEXITY
  * For n coins and depth d = floor(target / smallest coin), sorting
  * takes O(n log n). Search can grow exponentially. A loose upper bound
@@ -267,6 +289,7 @@ export function combinationSum(candidates: number[], target: number): number[][]
 
     for (let i = start; i < sorted.length; i++) {
       if (sorted[i] > remaining) break; // Later coins are too large too.
+      // break and not return 
 
       path.push(sorted[i]); // Take one coin.
       backtrack(i, remaining - sorted[i]); // Start at i to allow reuse.
@@ -310,8 +333,20 @@ export function combinationSum(candidates: number[], target: number): number[][]
  * Why no pop()? Adding "d" to "a" creates a new string "ad".
  * The caller still has "a" ready to try "e".
  *
- * index=0: pick "a". At index=1 pick "d". At index=2 save "ad".
- * Return to index=1 with "a" and try "e" next.
+ * Trace for "23". There is no pop, because path + letter builds a
+ * new string and the caller's path is never changed.
+ *
+ *   A backtrack(0, "")
+ *     letter a:
+ *     B backtrack(1, "a")
+ *       letter d:
+ *       C backtrack(2, "ad")  index equals length
+ *         save "ad"
+ *         return                 (C ends)
+ *       <- back in B: path is still "a". Next letter e -> "ae" saved
+ *       letter f -> "af" saved. Loop ends (B ends)
+ *     <- back in A: path is still "". Next letter b ...
+ *     (same steps give bd, be, bf, then cd, ce, cf)
  *
  * COMPLEXITY
  * For n digits, at most 4 choices per digit give O(n * 4^n) time
@@ -379,6 +414,22 @@ export function letterCombinations(digits: string): string[] {
  * For [2,2], start=0 and i=1 means skip the second 2.
  * Inside [2], start=1 and i=1 means take it. This gives [2,2].
  *
+ * Trace for [2, 2] (already sorted):
+ *
+ *   A backtrack(0)  path=[]
+ *     save []
+ *     i=0: push 2 -> [2]
+ *     B backtrack(1)  path=[2]
+ *       save [2]
+ *       i=1: i > start is false, so take it. push 2 -> [2, 2]
+ *       C backtrack(2)
+ *         save [2, 2]
+ *         loop does not run          (C ends)
+ *       <- back in B: pop 2 -> [2]. Loop ends (B ends)
+ *     <- back in A: pop 2 -> []
+ *     i=1: i > start and equals the previous 2, so skip
+ *     Loop ends                      (A ends)
+ *
  * COMPLEXITY
  * For n items, O(n * 2^n) worst-case time when all differ.
  * O(n) space for the sorted copy, path and calls.
@@ -439,7 +490,26 @@ export function subsetsWithDup(nums: number[]): number[][] {
  * We temporarily replace a letter with "#" so we can't step on it
  * again. Restore it before returning, even when we found the word.
  *
+ * Trace for "ABC" on [["A","B","C"],["B","X","X"]]. Directions are
+ * tried in the order down, up, right, left. Restoring the letter is
+ * the "pop" here and runs after all four directions are tried.
  *
+ *   search(0,0, 0)  "A" matches. Mark it "#"
+ *     down: search(1,0, 1)  "B" matches. Mark it "#"
+ *       down (2,0) out of the grid. up (0,0) is "#", not "C"
+ *       right (1,1) is "X". left (1,-1) out of the grid
+ *       all false. Restore "B", return false
+ *     <- back at A: down failed, try up (-1,0) out of the grid
+ *     right: search(0,1, 1)  "B" matches. Mark it "#"
+ *       down: (1,1) is "X", false
+ *       up: (-1,1) is out of the grid, false
+ *       right: search(0,2, 2)  "C" matches. Mark it "#"
+ *         down: search(1,2, 3)  index equals length, return true
+ *         (|| stops here, so up, right and left are never tried)
+ *         Restore "C", return true
+ *       Restore "B", return true
+ *     Restore "A", return true
+ *   exist returns true
  *
  * COMPLEXITY
  * checks then
@@ -525,6 +595,31 @@ export function exist(board: string[][], word: string): boolean {
  * For "aab", choosing "a" moves start to 1. Try "a" then "b".
  * Back at 1, skip "ab". Back at 0, try "aa" then "b".
  *
+ * Trace for "aab":
+ *
+ *   A backtrack(0)  path=[]
+ *     end=0: "a" is a palindrome. push -> ["a"]
+ *     B backtrack(1)
+ *       end=1: "a" ok. push -> ["a","a"]
+ *       C backtrack(2)
+ *         end=2: "b" ok. push -> ["a","a","b"]
+ *         D backtrack(3)  start equals length
+ *           save ["a","a","b"]
+ *           return                   (D ends)
+ *         <- back in C: pop "b". Loop ends (C ends)
+ *       <- back in B: pop "a" -> ["a"]
+ *       end=2: "ab" is not a palindrome, continue. Loop ends (B ends)
+ *     <- back in A: pop "a" -> []
+ *     end=1: "aa" ok. push -> ["aa"]
+ *     E backtrack(2)
+ *       end=2: "b" ok. push -> ["aa","b"]
+ *       F backtrack(3)
+ *         save ["aa","b"]
+ *         return                     (F ends)
+ *       <- back in E: pop "b". Loop ends (E ends)
+ *     <- back in A: pop "aa" -> []
+ *     end=2: "aab" is not a palindrome, continue. Loop ends (A ends)
+ *
  * COMPLEXITY
  * For n letters, O(n * 2^n) worst-case time when every cut works.
  * O(n) space for the current pieces and calls.
@@ -607,6 +702,29 @@ export function palindromePartition(s: string): string[][] {
  *
  * For n=4, try columns 0 then 2 in the first two rows. Row 2
  * has no safe column. Remove the queen in row 1 and try column 3.
+ *
+ * Trace for n=4 (row, col). Removing a queen frees its col and both
+ * diagonals, and that happens right after backtrack() returns.
+ *
+ *   backtrack(0)
+ *     col 0: place (0,0)
+ *     backtrack(1)
+ *       col 0: same column, skip. col 1: diagonal, skip
+ *       col 2: place (1,2)
+ *       backtrack(2)
+ *         cols 0, 1, 2, 3 are all attacked. Loop ends, return
+ *       <- back in row 1: remove (1,2)
+ *       col 3: place (1,3)
+ *       backtrack(2)
+ *         col 0: same column. col 1: safe, place (2,1)
+ *         backtrack(3)
+ *           every column is attacked. Loop ends, return
+ *         <- back in row 2: remove (2,1)
+ *         cols 2 and 3 are attacked. Loop ends, return
+ *       <- back in row 1: remove (1,3). Loop ends, return
+ *     <- back in row 0: remove (0,0)
+ *     col 1: place (0,1) ... this branch reaches row 4 and saves
+ *     ".Q.." "...Q" "Q..." "..Q."
  *
  * COMPLEXITY
  * At most n! full column orders for n queens. Checking n columns
