@@ -68,9 +68,9 @@
 **Time Complexity**: O(n) | **Space Complexity**: O(1) or O(k)
 
 ### Problems in `src/problems/SlidingWindow/`:
-- ✅ **Fixed Size Window** - `fixedSizeSlidingWindow.ts` - Max sum of size K (brute force + optimal), first negative per window, anagram counting, window maxima (deque), averages
-- ✅ **Variable Size Window** - `variableSizeSlidingWindow.ts` - Longest substring no repeats, K-distinct, min window substring, fruit baskets, char replacement, subarray product < K
-- ✅ **Kadane's Maximum Subarray** - `kadaneMaxSubarray.ts` - O(n³)→O(n²)→O(n) progression + index-tracking variant (LC53)
+- ✅ **Fixed Size Window** - `fixedSizeSlidingWindow.ts` - Max sum of size K (brute force + optimal), first negative per window, anagram counting, window maxima (deque), averages, permutation in string, max vowels (LC1456), contains duplicate II (LC219)
+- ✅ **Variable Size Window** - `variableSizeSlidingWindow.ts` - Longest substring no repeats, K-distinct, min window substring, fruit baskets, char replacement, subarray product < K, min size subarray sum (LC209), max consecutive ones III (LC1004), subarrays with K distinct (LC992)
+- ✅ **Kadane's Maximum Subarray** - `kadaneMaxSubarray.ts` - O(n³)→O(n²)→O(n) progression + index-tracking variant (LC53) + circular (LC918)
 
 > Note: the former `twoPointerSlidingWindow.ts` was miscategorized (no actual
 > windowing) — its 12 problems migrated to `2Pointers/`; see the mapping in
