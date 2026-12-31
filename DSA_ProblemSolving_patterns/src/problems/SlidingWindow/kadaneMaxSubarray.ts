@@ -33,6 +33,7 @@
  *   Approach 2  Brute force (running inner sum)         Time O(n²)  Space O(1)
  *   Approach 3  Kadane ★ optimal                        Time O(n)   Space O(1)
  *   Approach 4  Kadane + subarray indices               Time O(n)   Space O(1)
+ *   Variant     Circular max subarray (LC 918)          Time O(n)   Space O(1)
  * ============================================================================
  */
 
@@ -142,6 +143,19 @@ export function kadaneMaxSubarray(nums: number[]): number {
  * marks where the CURRENT streak began; when a new global max is found, commit
  * `tempStart`/`i` as the best `start`/`end`.
  *
+ * DRY RUN [-2, 1, -3, 4, -1, 2, 1, -5, 4]
+ *   i  value  currentSum before  action                current  tempStart  best (start..end)
+ *   0  -2     -                  initialise            -2       0          -2 (0..0)
+ *   1   1     -2 < 0             restart here          1        1          1  (1..1)
+ *   2  -3     1                  extend                -2       1          1
+ *   3   4     -2 < 0             restart here          4        3          4  (3..3)
+ *   4  -1     4                  extend                3        3          4
+ *   5   2     3                  extend                5        3          5  (3..5)
+ *   6   1     5                  extend                6        3          6  (3..6)
+ *   7  -5     6                  extend                1        3          6
+ *   8   4     1                  extend                5        3          6
+ *   answer sum 6, indices 3..6 → [4,-1,2,1]
+ *
  * @example
  * kadaneMaxSubarrayWithIndices([-2,1,-3,4,-1,2,1,-5,4]);
  * // { maxSum: 6, startIndex: 3, endIndex: 6, subarray: [4,-1,2,1] }
@@ -184,6 +198,66 @@ export function kadaneMaxSubarrayWithIndices(nums: number[]): {
 }
 
 /**
+ * ----------------------------------------------------------------------------
+ * MAXIMUM SUM CIRCULAR SUBARRAY (LeetCode 918) — Kadane twice
+ * ----------------------------------------------------------------------------
+ * PROBLEM: same as max subarray, but the array wraps around: the end
+ * connects back to the start. Each element may be used at most once.
+ *
+ * KEY INSIGHT: the best subarray either
+ *   (a) does NOT wrap  → ordinary Kadane max, or
+ *   (b) DOES wrap      → it is everything EXCEPT one middle chunk.
+ *                        To maximise it, remove the MINIMUM-sum chunk:
+ *                        total - minSubarray.
+ * Run max-Kadane and min-Kadane in the same pass, then take the larger.
+ *
+ * ⚠️ ALL-NEGATIVE EDGE CASE: the min chunk is then the whole array, and
+ * total - min = 0 means "take nothing", which is not allowed. So when
+ * maxSum < 0, return maxSum.
+ *
+ * DRY RUN [5, -3, 5]
+ *   x   curMax  maxSum  curMin  minSum  total
+ *   5   5       5       5       5       5
+ *   -3  2       5       -3      -3      2
+ *   5   7       7       2       -3      7
+ *   no wrap: 7.  wrap: total - minSum = 7 - (-3) = 10  ([5] + [5])
+ *   answer 10
+ *
+ * @example
+ * maxSubarraySumCircular([5, -3, 5]);    // 10
+ * maxSubarraySumCircular([1, -2, 3, -2]); // 3
+ * maxSubarraySumCircular([-3, -2, -3]);  // -2 (all negative)
+ *
+ * Time: O(n). Space: O(1).
+ *
+ * Related: Maximum Product Subarray (LC 152) tracks a running min AND max
+ * because a negative flips them. See `maxProduct` in
+ * `DynamicProgramming/dpPatterns.ts`.
+ */
+export function maxSubarraySumCircular(nums: number[]): number {
+  if (!nums || nums.length === 0) return 0;
+
+  let total = 0;
+  let currentMax = 0;
+  let maxSum = nums[0];
+  let currentMin = 0;
+  let minSum = nums[0];
+
+  for (const x of nums) {
+    currentMax = Math.max(x, currentMax + x);
+    maxSum = Math.max(maxSum, currentMax);
+
+    currentMin = Math.min(x, currentMin + x);
+    minSum = Math.min(minSum, currentMin);
+
+    total += x;
+  }
+
+  // All negative: wrapping would mean taking nothing.
+  return maxSum < 0 ? maxSum : Math.max(maxSum, total - minSum);
+}
+
+/**
  * ============================================================================
  * INTERVIEW NOTES (quick revision)
  * ============================================================================
@@ -197,6 +271,8 @@ export function kadaneMaxSubarrayWithIndices(nums: number[]): {
  * 3. Pitfalls: initializing with 0 breaks all-negative inputs (init with
  *    nums[0]); confusing "subarray" (contiguous) with "subsequence".
  * 4. Follow-ups this unlocks: Maximum Product Subarray (track min AND max
- *    because a negative flips them); Best Time to Buy/Sell Stock (Kadane on
- *    the diff array); Maximum Sum Circular Subarray (total − min-subarray).
+ *    because a negative flips them — `maxProduct` in DynamicProgramming/
+ *    dpPatterns.ts); Best Time to Buy/Sell Stock (Kadane on the diff array);
+ *    Maximum Sum Circular Subarray (total − min-subarray —
+ *    `maxSubarraySumCircular` above).
  */

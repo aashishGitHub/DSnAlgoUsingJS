@@ -14,7 +14,10 @@ The sliding window pattern is a powerful technique for solving problems involvin
 - Maximum sum of subarray of size K
 - First negative number in every window of size K
 - Count anagrams of a pattern in a string
-- Maximum of all subarrays of size K
+- Maximum of all subarrays of size K (monotonic deque, LC 239)
+- Find all anagrams / permutation in string (LC 438, LC 567)
+- Maximum vowels in a substring of length K (LC 1456)
+- Contains duplicate II — duplicate within distance K (LC 219)
 
 ### 2. Variable Size Sliding Window
 - **Window size can grow or shrink** based on conditions
@@ -26,7 +29,15 @@ The sliding window pattern is a powerful technique for solving problems involvin
 - Longest substring without repeating characters
 - Longest substring with at most K distinct characters
 - Minimum window substring
-- Longest subarray with sum less than or equal to K
+- Longest subarray with sum less than or equal to K (non-negative values only)
+- Minimum size subarray sum (LC 209) — the "shortest window" shape
+- Max consecutive ones III (LC 1004) — at most K zeros in the window
+- Subarrays with K different integers (LC 992) — exactly(K) = atMost(K) − atMost(K−1)
+
+### Kadane (contiguous max sum)
+- Maximum subarray (LC 53), with indices
+- Maximum sum circular subarray (LC 918) — max(normal, total − min subarray)
+- Maximum product subarray (LC 152) lives in `../DynamicProgramming/dpPatterns.ts`
 
 ### 3. Two Pointer Sliding Window
 - **Use two pointers moving in different directions**
@@ -192,7 +203,10 @@ function twoPointerWindow(arr: number[]): number {
 
 - `fixedSizeSlidingWindow.ts` - Fixed size window problems (incl. brute-force baseline)
 - `variableSizeSlidingWindow.ts` - Variable size window problems
-- `kadaneMaxSubarray.ts` - Maximum Subarray via Kadane's algorithm (O(n³)→O(n²)→O(n) progression)
+- `kadaneMaxSubarray.ts` - Maximum Subarray via Kadane's algorithm (O(n³)→O(n²)→O(n) progression) and the circular variant
+
+Every problem's doc comment has a step-by-step DRY RUN on a sample input and
+`@example` lines you can use as quick self-tests.
 - `index.ts` - Main export file
 - `*.test.ts` - Test files for each category
 - `README.md` - This documentation

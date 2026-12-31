@@ -16,7 +16,9 @@ export {
     maxOfAllSubarrays,
     averageOfAllSubarrays,
     findAnagrams,
-    checkInclusion
+    checkInclusion,
+    maxVowels,
+    containsNearbyDuplicate
 } from './fixedSizeSlidingWindow';
 
 // Maximum Subarray — Kadane's Algorithm (running-sum DP; O(n³)→O(n²)→O(n))
@@ -24,7 +26,8 @@ export {
     maxSubarrayBruteForceCubic,
     maxSubarrayBruteForceQuadratic,
     kadaneMaxSubarray,
-    kadaneMaxSubarrayWithIndices
+    kadaneMaxSubarrayWithIndices,
+    maxSubarraySumCircular
 } from './kadaneMaxSubarray';
 
 // Variable Size Sliding Window
@@ -38,7 +41,10 @@ export {
     totalFruit,
     characterReplacement,
     numSubarrayProductLessThanK,
-    maxScore
+    maxScore,
+    minSubArrayLen,
+    longestOnes,
+    subarraysWithKDistinct
 } from './variableSizeSlidingWindow';
 
 // NOTE: the former `twoPointerSlidingWindow.ts` was entirely miscategorized
